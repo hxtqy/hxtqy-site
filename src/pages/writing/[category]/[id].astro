@@ -56,11 +56,11 @@ const jsonLd = {
           <p class="article-dek">{post.data.summary}</p>
 
           <div class="article-meta">
-            <span style={`color:${category.hue}`}>{category.label}</span>
-            <span aria-hidden="true">·</span>
-            <time datetime={dateLabel}>{dateLabel}</time>
+            <span class="article-meta__repeat" style={`color:${category.hue}`}>{category.label}</span>
+            <span class="article-meta__repeat" aria-hidden="true">·</span>
+            <time class="article-meta__repeat" datetime={dateLabel}>{dateLabel}</time>
             {updatedLabel && <span>更新于 {updatedLabel}</span>}
-            <span aria-hidden="true">·</span>
+            <span class:list={[!updatedLabel && 'article-meta__repeat']} aria-hidden="true">·</span>
             <span>{minutes} min</span>
 
             {
@@ -74,6 +74,23 @@ const jsonLd = {
               )
             }
           </div>
+
+          {
+            toc.length > 1 && (
+              <details class="article-contents">
+                <summary>本文目录</summary>
+                <nav aria-label="文章目录">
+                  <ol>
+                    {toc.map((heading) => (
+                      <li data-depth={heading.depth}>
+                        <a href={`#${heading.slug}`}>{heading.text}</a>
+                      </li>
+                    ))}
+                  </ol>
+                </nav>
+              </details>
+            )
+          }
         </header>
 
         <div class="prose" data-kind={isPoem ? 'poem' : undefined} lang={post.data.lang}>

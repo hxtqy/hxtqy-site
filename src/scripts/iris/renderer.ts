@@ -1,8 +1,8 @@
 /**
- * 粒子虹膜渲染器 V2（three.js · Points + 四层附加结构）
+ * 粒子虹膜渲染器 （three.js · Points + 四层附加结构）
  *
  * 结构（4 个 draw call + 粒子）：
- *   haze     —— 加法混合的径向雾光，把散点"粘"成一个体
+ *   haze     —— 球面虹膜纤维层（沿用 ?layers=haze 调试名）
  *   points   —— 虹膜条纹 / 瞳孔环 / 外圈刻度 / 尘埃
  *   limbus   —— 暗色角膜缘（法线混合，遮住粒子 → 真正的边界）
  *   pupil    —— 深色瞳孔实体（可平移、可扩张）
@@ -24,6 +24,7 @@ import {
   AdditiveBlending,
   BufferGeometry,
   Color,
+  Texture,
   Float32BufferAttribute,
   Mesh,
   NormalBlending,
@@ -78,11 +79,11 @@ export const IRIS_PARAMS = {
   microDriftDeg: 0.55,
   repelRadius: 0.42,
   repelStrength: 1.0,
-  pupilRadius: 0.185,
+  pupilRadius: 0.25,
   limbusInner: 0.972,
   limbusOuter: 1.02,
-  catchOffset: { x: -0.15, y: 0.15 },
-  catchRadius: 0.045,
+  catchOffset: { x: -0.127, y: 0.117 },
+  catchRadius: 0.155,
 };
 
 /* ------------------------------------------------------------------ shaders */
@@ -157,7 +158,7 @@ const POINTS_VERTEX = /* glsl */ `
     float fiber = smoothstep(0.35, 0.85, n);
 
     // 2) 缓慢自转：内圈快、外圈慢；刻度几乎不动
-    float speed = 0.045 + 0.13 * (1.0 - clamp(r, 0.0, 1.0));
+    float speed = 0.019 + 0.055 * (1.0 - clamp(r, 0.0, 1.0));
     float swirl = speed * uTime * (0.6 + aSeed * 0.8);
     if (aRing > 2.5) { swirl *= 0.1; }
     float c = cos(swirl);
@@ -168,6 +169,8 @@ const POINTS_VERTEX = /* glsl */ `
     if (aRing < 2.5) {
       vec3 q = eyeRotate(p.xy, uGaze);
       p.xy = q.xy;
+      float band = 1.0 - smoothstep(0.25, 0.76, r);
+      p.xy += (p.xy - uPupilCenter) * uDilate * 0.12 * band;
       // 瞳孔是"洞"：洞心跟着瞳孔中心走，避免原位残留一圈组织
       float pd = length(p.xy - uPupilCenter);
       if (pd < uPupilRadius * 0.99) {
@@ -178,11 +181,7 @@ const POINTS_VERTEX = /* glsl */ `
       }
     }
 
-    // 4) 瞳孔扩张（把内圈粒子向外推一点，和瞳孔盘的扩张配合）
-    float band = smoothstep(0.34, 0.16, r);
-    p.xy *= 1.0 + uDilate * 0.1 * band;
-
-    // 5) 指针扰动：径向 + 切向，滑动而不是"挖洞"
+    // 4) 指针扰动：径向 + 切向，滑动而不是"挖洞"
     vec2 d = p.xy - uPointer;
     float dist = length(d);
     float infl = smoothstep(0.42, 0.0, dist) * uPointerStrength;
@@ -190,11 +189,11 @@ const POINTS_VERTEX = /* glsl */ `
     vec2 tang = vec2(-dir.y, dir.x);
     p.xy += (dir * 0.55 + tang * 0.7) * infl * 0.045;
 
-    // 6) 呼吸 + 纤维抖动
+    // 5) 呼吸 + 纤维抖动
     p.xy *= 1.0 + 0.0045 * sin(uTime * 0.45 + aSeed * 6.2831);
     p.xy += normalize(p.xy + vec2(0.0001)) * (n - 0.5) * 0.02 * uIrisHeat;
 
-    // 7) 滚动解构
+    // 6) 滚动解构
     float jitter = sin(aSeed * 73.1) * 0.5 + 0.5;
     vec3 flow = vec3(p.x * 2.35 + (aSeed - 0.5) * 0.85, p.y * 0.2 + (jitter - 0.5) * 0.5 - 0.12, p.z * 1.4);
     p = mix(p, flow, smoothstep(0.0, 0.85, uProgress));
@@ -208,7 +207,7 @@ const POINTS_VERTEX = /* glsl */ `
     vRadius = r;
     vSeed = aSeed;
     vFiber = fiber;
-    vAngle = atan(p.y, p.x);
+    vAngle = atan(uPupilCenter.y - p.y, p.x - uPupilCenter.x);
 
     float fadeOut = 1.0 - smoothstep(0.58, 0.98, uProgress);
     float inner = 1.0 - smoothstep(0.45, 1.25, r);
@@ -271,36 +270,50 @@ const MESH_VERTEX = /* glsl */ `
   }
 `;
 
-const HAZE_FRAGMENT = /* glsl */ `
-  uniform vec3 uInner;
-  uniform vec3 uOuter;
-  uniform float uOpacity;
-  uniform float uTime;
+// 将屏幕位置反投影到 POINTS_VERTEX 中的同一浅球面，以免注视时纤维滑动。
+// eyeRotate 的两轴共用 cz，故以原始 z 为未知量求解 |origin + ray*z|² = 1。
+const IRIS_FRAGMENT = /* glsl */ `
+  uniform sampler2D uFibres;
   uniform vec2 uGaze;
+  uniform float uHatch;
+  uniform float uTime;
+  uniform float uDilate;
+  uniform float uProgress;
   varying vec2 vUv;
 
-  float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-  }
-  float vnoise(vec2 p) {
-    vec2 i = floor(p); vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash21(i), hash21(i + vec2(1,0)), u.x),
-               mix(hash21(i + vec2(0,1)), hash21(i + vec2(1,1)), u.x), u.y);
+  vec2 unprojectEye(vec2 p, vec2 g) {
+    float c = sqrt(1.0 - dot(g, g));
+    float x = p.x / c;
+    vec3 origin = vec3(x, (p.y + g.x * g.y * x) / c, 0.0);
+    vec3 ray = vec3(-g.x / c, -g.y * (1.0 + g.x * g.x / (c * c)), 1.0);
+    float a = dot(ray, ray);
+    float b = dot(origin, ray);
+    float z = (sqrt(max(0.0, b*b - a * (dot(origin, origin) - 1.0))) - b) / a;
+    return origin.xy + z * ray.xy;
   }
 
   void main() {
     vec2 p = vUv * 2.0 - 1.0;
-    // 凝视让雾气轻微偏移，形成"眼球在动"的体积感
-    p -= uGaze * 0.12;
-    float r = length(p);
-    float body = smoothstep(1.08, 0.12, r);
-    float cloud = vnoise(p * 3.1 + vec2(uTime * 0.02, 0.0)) * 0.5 + 0.5;
-    float a = pow(body, 2.2) * (0.55 + 0.45 * cloud) * uOpacity;
-    vec3 col = mix(uInner, uOuter, smoothstep(0.1, 0.9, r));
-    gl_FragColor = vec4(col, a);
+    float edge = length(p);
+    if (edge > 1.0) discard;
+    vec2 q = unprojectEye(p, uGaze);
+    float r = length(q);
+    float inner = 1.0 - smoothstep(0.25, 0.76, r);
+    q *= 1.0 - 0.115 * uDilate * inner;
+    vec3 colour = texture2D(uFibres, 0.5 + 0.5 * q).rgb;
+    float light = dot(colour, vec3(0.32, 0.54, 0.14));
+    float breath = sin(uTime * 0.85 - 6.0 * r + 3.0 * q.x);
+    float falloff = (1.0 - smoothstep(0.78, 0.985, edge)) *
+                    (1.0 - smoothstep(0.03, 0.51, uProgress));
+    // 昼间按亮度落墨，保留纸底。夜间用纤维本色，压暗上缘。
+    if (uHatch > 0.5) {
+      float amber = smoothstep(-0.18, 0.24, colour.r - colour.b);
+      vec3 ink = mix(vec3(0.065, 0.125, 0.145), vec3(0.43, 0.21, 0.038), amber);
+      gl_FragColor = vec4(ink, min(0.96, light * 1.58) * falloff);
+    } else {
+      float shade = 0.96 - 0.22 * p.y + 0.07 * breath;
+      gl_FragColor = vec4(colour * shade, falloff);
+    }
   }
 `;
 
@@ -352,10 +365,16 @@ const CATCH_FRAGMENT = /* glsl */ `
 
   void main() {
     vec2 p = vUv * 2.0 - 1.0;
-    float r = length(p);
-    if (r > 1.0) discard;
-    float glow = pow(1.0 - r, 2.6);
-    gl_FragColor = vec4(uColor, glow * uOpacity);
+    // 两处大小不同的反光和一弯柔光，随视线作小幅视差。
+    vec2 q = mat2(0.83, -0.56, 0.56, 0.83) * p;
+    float spot = length(q * vec2(0.78, 1.6));
+    float pin = length(q - vec2(0.35, 0.035));
+    float glow = 0.26 * pow(max(0.0, 1.0 - length(q)), 3.0);
+    float spec = (1.0 - smoothstep(0.09, 0.18, spot))
+               + 0.84 * (1.0 - smoothstep(0.036, 0.07, pin));
+    float arc = abs(length(q - vec2(0.0, -1.04)) - 1.21);
+    float rim = (1.0 - smoothstep(0.0, 0.065, arc)) * (1.0 - smoothstep(0.0, 0.81, abs(q.x)));
+    gl_FragColor = vec4(uColor, (glow + spec + 0.32 * rim) * uOpacity);
   }
 `;
 
@@ -384,22 +403,22 @@ function buildGeometry(count: number): BufferGeometry {
     if (roll < 0.72) {
       // 虹膜条纹：角度吸附到 320 条纤维，半径向内密集
       ring = 0;
-      const radius = 0.208 + 0.73 * Math.pow(random(seed), 1.32);
+      const radius = 0.265 + 0.695 * Math.pow(random(seed), 1.32);
       const fiber = Math.floor(random(seed) * 320);
       const angle = (fiber / 320) * Math.PI * 2 + (random(seed) - 0.5) * 0.018;
       x = Math.cos(angle) * radius;
       y = Math.sin(angle) * radius;
       z = (random(seed) - 0.5) * 0.04;
-      size = 0.0055 + random(seed) * 0.006;
+      size = 0.004 + random(seed) ** 3 * 0.008;
     } else if (roll < 0.86) {
       // 瞳孔环：一圈更密的粒子，压在瞳孔盘边缘
       ring = 1;
-      const radius = 0.19 + random(seed) * 0.038;
+      const radius = 0.25 + random(seed) * 0.095;
       const angle = random(seed) * Math.PI * 2;
       x = Math.cos(angle) * radius;
       y = Math.sin(angle) * radius;
       z = (random(seed) - 0.5) * 0.01;
-      size = 0.005 + random(seed) * 0.004;
+      size = 0.003 + random(seed) * 0.004;
     } else if (roll < 0.94) {
       // 外圈刻度
       ring = 3;
@@ -450,8 +469,6 @@ interface Palette {
   core: Color;
   mid: Color;
   outer: Color;
-  hazeInner: Color;
-  hazeOuter: Color;
   limbus: Color;
   pupil: Color;
   pupilEdge: Color;
@@ -467,15 +484,13 @@ function readPalette(theme: IrisTheme): Palette {
       core: cssColor('--iris-core', '#2b2117'),
       mid: cssColor('--iris-mid', '#6a4a1e'),
       outer: cssColor('--iris-outer', '#8a7f6a'),
-      hazeInner: cssColor('--haze-inner', '#c9b28a'),
-      hazeOuter: cssColor('--haze-outer', '#a89a80'),
       limbus: cssColor('--limbus', '#2b2117'),
       pupil: cssColor('--pupil', '#1a1410'),
       pupilEdge: cssColor('--pupil-edge', '#4a3a26'),
       catch: cssColor('--catch', '#fff8ec'),
       blend: NormalBlending,
       heat: 0.25,
-      alpha: 0.85,
+      alpha: 0.57,
     };
   }
 
@@ -483,21 +498,19 @@ function readPalette(theme: IrisTheme): Palette {
     core: cssColor('--iris-core', '#f2eadf'),
     mid: cssColor('--iris-mid', '#d9a441'),
     outer: cssColor('--iris-outer', '#9b8cf0'),
-    hazeInner: cssColor('--haze-inner', '#d9a441'),
-    hazeOuter: cssColor('--haze-outer', '#4a3f7a'),
     limbus: cssColor('--limbus', '#05070c'),
     pupil: cssColor('--pupil', '#04050a'),
     pupilEdge: cssColor('--pupil-edge', '#3a2a12'),
     catch: cssColor('--catch', '#fff6e6'),
     blend: AdditiveBlending,
     heat: 0.55,
-    alpha: 1,
+    alpha: 0.66,
   };
 }
 
 /* ------------------------------------------------------------------ renderer */
 
-export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
+export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageElement): IrisHandle {
   const cfg = TIER_CONFIG[tier];
   const P = IRIS_PARAMS;
 
@@ -520,7 +533,8 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
   const points = new Points(geometry, new ShaderMaterial());
   const quad = new PlaneGeometry(2, 2);
 
-  let theme: IrisTheme = (document.documentElement.dataset.theme as IrisTheme) ?? 'night';
+  const readTheme = (): IrisTheme => document.documentElement.dataset.theme === 'light' ? 'day' : 'night';
+  let theme = readTheme();
   let palette = readPalette(theme);
 
   const pointsUniforms = {
@@ -536,7 +550,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
     uPupilCenter: { value: new Float32Array([0, 0]) },
     uPupilRadius: { value: P.pupilRadius },
     uIrisHeat: { value: palette.heat },
-    uSizeScale: { value: theme === 'day' ? 1 : 1 },
+    uSizeScale: { value: 1 },
     uHatch: { value: theme === 'day' ? 1 : 0 },
     uOpacity: { value: palette.alpha },
     uColorCore: { value: palette.core },
@@ -555,26 +569,29 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
   });
   points.renderOrder = 2;
 
-  const hazeUniforms = {
-    uInner: { value: palette.hazeInner },
-    uOuter: { value: palette.hazeOuter },
-    uOpacity: { value: theme === 'day' ? 0.18 : 0.32 },
-    uTime: { value: 0 },
-    uGaze: { value: new Float32Array([0, 0]) },
+  const fibres = new Texture(artwork);
+  fibres.needsUpdate = true;
+  const irisUniforms = {
+    uFibres: { value: fibres },
+    uHatch: pointsUniforms.uHatch,
+    uGaze: pointsUniforms.uGaze,
+    uTime: pointsUniforms.uTime,
+    uDilate: pointsUniforms.uDilate,
+    uProgress: pointsUniforms.uProgress,
   };
   const haze = new Mesh(
     quad,
     new ShaderMaterial({
-      uniforms: hazeUniforms,
+      uniforms: irisUniforms,
       vertexShader: MESH_VERTEX,
-      fragmentShader: HAZE_FRAGMENT,
+      fragmentShader: IRIS_FRAGMENT,
       transparent: true,
       depthWrite: false,
       depthTest: false,
       blending: palette.blend,
     })
   );
-  haze.scale.setScalar(1.05);
+
   haze.renderOrder = 1;
 
   const limbusUniforms = {
@@ -686,6 +703,8 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
 
     // 云整体上移，给底部文案留呼吸
     points.position.set(0, aspect < 0.85 ? halfHeight * 0.3 : 0.12, 0);
+    // 手机端的方形画布用实际投影偏移与静态刻度对齐。
+    canvas.style.setProperty('--iris-offset', `${(points.position.y / (2 * halfHeight)) * 100}%`);
     haze.position.copy(points.position);
     limbus.position.copy(points.position);
     pupil.position.copy(points.position);
@@ -693,7 +712,6 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
 
     syncAttachments();
     renderer.render(scene, camera);
-    canvas.dataset.ready = 'true';
   };
 
   syncAttachments();
@@ -712,7 +730,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
   let saccadeTo = { x: 0, y: 0 };
   let saccadeStart = 0;
   let saccadeDur = 0;
-  let now = 0;
+  let now = performance.now();
 
   const pointAt = (deg: number, radiusFrac: number) => ({
     x: Math.cos((deg * Math.PI) / 180) * radiusFrac * P.maxGaze,
@@ -760,28 +778,38 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return;
     pointerActive = true;
+    saccadeUntil = 0;
     lastPointerMs = performance.now();
     state = 'follow';
     updatePointer(event.clientX, event.clientY);
   };
 
-  const onPointerLeave = () => {
+  const onPointerLeave = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') return;
     pointerActive = false;
     state = 'return';
     pointerTargetStrength = 0;
     dilateTarget = 0;
   };
 
+  let touchReset: number | undefined;
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType !== 'touch') return;
-    // 触摸：一次短的"被注意到"反馈，然后继续自主游走
+    if (
+      !(event.target instanceof Element) ||
+      !event.target.closest('[data-hero]') ||
+      event.target.closest('a, button')
+    ) return;
+    updatePointer(event.clientX, event.clientY);
+    lastPointerMs = performance.now();
+    state = 'follow';
+    saccadeUntil = 0;
     dilateTarget = 1;
-    window.setTimeout(() => {
+    window.clearTimeout(touchReset);
+    touchReset = window.setTimeout(() => {
       dilateTarget = 0;
     }, 420);
-    if (state === 'wander') {
-      fixationUntil = Math.min(fixationUntil, now + 500);
-    }
+    pointerTargetStrength = 0;
   };
 
   /* ------------------------------------------------ 坐标链（P0 核心修复） */
@@ -828,6 +856,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
 
   /* ------------------------------------------------------------ 滚动 */
   const hero = canvas.closest<HTMLElement>('[data-hero]') ?? document.body;
+  const dial = hero.querySelector<HTMLElement>('.iris-static');
   const copy = hero.querySelector<HTMLElement>('[data-hero-copy]');
   let dissolve = 0;
   let dissolveTarget = 0;
@@ -839,7 +868,10 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
     scrub: true,
     onUpdate: (self) => {
       dissolveTarget = Math.min(1, Math.max(0, self.progress));
-      if (copy) copy.style.opacity = String(Math.max(0, 1 - self.progress * 1.6));
+      const fade = (start: number, range: number) =>
+        String(1 - Math.min(1, Math.max(0, (self.progress - start) / range)));
+      if (copy) copy.style.opacity = fade(0.4, 0.36);
+      if (dial) dial.style.opacity = fade(0.03, 0.44);
     },
   });
 
@@ -848,7 +880,8 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
   let inView = true;
   let rafId = 0;
   let disposed = false;
-  const shouldRun = () => visible && inView && !disposed;
+  let contextLost = false;
+  const shouldRun = () => visible && inView && !disposed && !contextLost;
 
   const onVisibility = () => {
     visible = document.visibilityState === 'visible';
@@ -923,7 +956,9 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
     const dy = Math.cos(elapsed * 0.29 + 1.7) * drift * P.maxGaze;
 
     pointerStrength = damp(pointerStrength, pointerTargetStrength, 6, dt);
-    dilate = damp(dilate, dilateTarget, 4, dt);
+    // 静息时细微的瞳孔律动，同时驱动组织、粒子和瞳孔盘。
+    const resting = 0.085 + 0.06 * Math.sin(elapsed * 1.31) + 0.025 * Math.sin(elapsed * 2.74);
+    dilate = damp(dilate, Math.max(resting, dilateTarget), 4, dt);
     dissolve = damp(dissolve, dissolveTarget, 6, dt);
 
     pointsUniforms.uTime.value = elapsed;
@@ -934,10 +969,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
     pointsUniforms.uPointerStrength.value = pointerStrength;
     pointsUniforms.uProgress.value = dissolve;
     pointsUniforms.uDilate.value = dilate;
-
-    hazeUniforms.uTime.value = elapsed;
-    hazeUniforms.uGaze.value[0] = gaze.x;
-    hazeUniforms.uGaze.value[1] = gaze.y;
+    pointsUniforms.uPupilRadius.value = P.pupilRadius * (1 + dilate * 0.12);
 
     // 统一眼睛坐标系：极点在球面旋转后的正交投影 = 瞳孔中心
     const cosG = Math.sqrt(Math.max(0, 1 - gaze.x * gaze.x - gaze.y * gaze.y));
@@ -950,7 +982,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
     eyeCenterY = eyeY;
 
     pupil.position.set(points.position.x + eyeX, points.position.y + eyeY, 0);
-    pupil.scale.setScalar(P.pupilRadius * (1 + dilate * 0.12));
+    pupil.scale.setScalar(pointsUniforms.uPupilRadius.value);
 
     // 角膜缘是"轮廓"，球面旋转时几乎不动
     limbus.position.set(
@@ -960,23 +992,21 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
     );
     limbus.scale.setScalar(1);
 
-    haze.position.set(
-      points.position.x + eyeX * 0.45,
-      points.position.y + eyeY * 0.45,
-      0
-    );
+    // 与虹膜一道淡出，让粒子单独散开。
+    const fade = 1 - Math.min(1, Math.max(0, (dissolve - 0.03) / 0.38));
+    pupilUniforms.uOpacity.value = fade;
+    catchUniforms.uOpacity.value = fade * (theme === 'day' ? 0.79 : 0.93);
+    limbusUniforms.uOpacity.value = fade * (theme === 'day' ? 0 : 0.34);
 
-    // 角膜高光：贴在角膜上，随眼球反向小幅移动
+    // 高光的位移略小于瞳孔，维持角膜视差。
     catchLight.position.set(
-      points.position.x - eyeX * 0.22 + P.catchOffset.x,
-      points.position.y - eyeY * 0.22 + P.catchOffset.y,
+      points.position.x + eyeX * 0.82 + P.catchOffset.x,
+      points.position.y + eyeY * 0.82 + P.catchOffset.y,
       0
     );
     catchLight.scale.setScalar(P.catchRadius * (1 + dilate * 0.1));
 
     renderer.render(scene, camera);
-    canvas.dataset.ready = 'true';
-
     rafId = window.requestAnimationFrame(frame);
   };
 
@@ -999,10 +1029,18 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
 
   const onContextLost = (event: Event) => {
     event.preventDefault();
+    contextLost = true;
     cancel();
     canvas.dataset.ready = 'false';
   };
+  const onContextRestored = () => {
+    contextLost = false;
+    renderer.render(scene, camera);
+    canvas.dataset.ready = 'true';
+    schedule();
+  };
   canvas.addEventListener('webglcontextlost', onContextLost);
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
 
   /* --------------------------------------------------------- 主题切换 */
   const applyTheme = (next: IrisTheme) => {
@@ -1017,10 +1055,6 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
     pointsUniforms.uHatch.value = theme === 'day' ? 1 : 0;
     pointsUniforms.uOpacity.value = palette.alpha;
 
-    hazeUniforms.uInner.value = palette.hazeInner;
-    hazeUniforms.uOuter.value = palette.hazeOuter;
-    hazeUniforms.uOpacity.value = theme === 'day' ? 0 : 0.32;
-
     limbusUniforms.uColor.value = palette.limbus;
     limbusUniforms.uOpacity.value = theme === 'day' ? 0 : 0.34;
 
@@ -1029,11 +1063,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
     pupilUniforms.uOpacity.value = theme === 'day' ? 0.9 : 0.96;
 
     catchUniforms.uColor.value = palette.catch;
-    catchUniforms.uOpacity.value = theme === 'day' ? 0.35 : 0.85;
-
-    // 白天关掉雾光与角膜缘环：它们在纸上是灰色环带，会读成塑料镜筒
-    haze.visible = theme !== 'day';
-    limbus.visible = theme !== 'day';
+    catchUniforms.uOpacity.value = theme === 'day' ? 0.79 : 0.93;
 
     // blending 是渲染状态，不是 uniform：必须改材质并重新编译
     const mats = [points.material, haze.material] as ShaderMaterial[];
@@ -1050,14 +1080,14 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
   applyTheme(theme);
 
   const themeObserver = new MutationObserver(() => {
-    const next = (document.documentElement.dataset.theme as IrisTheme) ?? 'night';
+    const next = readTheme();
     if (next !== theme) applyTheme(next);
   });
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   renderer.render(scene, camera);
   canvas.dataset.ready = 'true';
-  enterWander();
+  fixationUntil = performance.now() + 1800;
   schedule();
 
   /* ------------------------------------------------------------- 调试 */
@@ -1136,15 +1166,20 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
     resizeObserver.disconnect();
     themeObserver.disconnect();
     scrollTrigger.kill();
+    window.clearTimeout(touchReset);
+    copy?.style.removeProperty('opacity');
+    dial?.style.removeProperty('opacity');
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerleave', onPointerLeave);
     window.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('webglcontextlost', onContextLost);
+    canvas.removeEventListener('webglcontextrestored', onContextRestored);
     debugCleanup?.();
 
     geometry.dispose();
     quad.dispose();
+    fibres.dispose();
     [points, haze, limbus, pupil, catchLight].forEach((obj) => {
       (obj as Mesh).material?.dispose?.();
     });
@@ -1153,7 +1188,9 @@ export function start(canvas: HTMLCanvasElement, tier: Tier): IrisHandle {
     delete (window as unknown as Record<string, unknown>).__iris;
   };
 
-  window.addEventListener('pagehide', dispose, { once: true });
+  window.addEventListener('pagehide', (event) => {
+    if (!event.persisted) dispose();
+  });
 
   return { dispose, setTheme: applyTheme };
 }

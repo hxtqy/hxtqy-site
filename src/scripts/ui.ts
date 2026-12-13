@@ -7,7 +7,8 @@ function setupNav(): void {
   if (!nav) return;
 
   const update = () => {
-    nav.dataset.solid = window.scrollY > 8 ? 'true' : 'false';
+    const solid = String(window.scrollY > 8);
+    if (nav.dataset.solid !== solid) nav.dataset.solid = solid;
   };
 
   update();
@@ -18,10 +19,20 @@ function setupTheme(): void {
   const button = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
   if (!button) return;
 
+  const root = document.documentElement;
+  const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const syncTheme = () => {
+    const label = root.dataset.theme === 'light' ? '切换到夜间主题' : '切换到日间主题';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    if (themeColor) themeColor.content = getComputedStyle(root).getPropertyValue('--bg').trim();
+  };
+
+  syncTheme();
   button.addEventListener('click', () => {
-    const root = document.documentElement;
     const next = root.dataset.theme === 'light' ? 'dark' : 'light';
     root.dataset.theme = next;
+    syncTheme();
     try {
       localStorage.setItem('hxtqy-theme', next);
     } catch {
@@ -46,10 +57,10 @@ function setupCodeCopy(): void {
     const bar = document.createElement('div');
     bar.className = 'code-block__bar';
 
-    // Shiki 会把语言写成 class="language-ts"
+    // Astro 将语言标在 pre 上，兼容 Markdown 的 language-* 类。
     const langClass = Array.from(code.classList).find((name) => name.startsWith('language-'));
     const label = document.createElement('span');
-    label.textContent = langClass ? langClass.replace('language-', '') : 'code';
+    label.textContent = pre.dataset.language || langClass?.replace('language-', '') || 'code';
     bar.appendChild(label);
 
     const button = document.createElement('button');
@@ -57,32 +68,42 @@ function setupCodeCopy(): void {
     button.className = 'copy-btn';
     button.textContent = '复制';
     button.setAttribute('aria-label', '复制代码');
+    button.setAttribute('aria-live', 'polite');
     bar.appendChild(button);
 
     wrapper.insertBefore(bar, pre);
 
+    let resetTimer: number | undefined;
     button.addEventListener('click', async () => {
+      window.clearTimeout(resetTimer);
       const text = code.textContent ?? '';
       try {
         await navigator.clipboard.writeText(text);
         button.textContent = '已复制';
         button.dataset.copied = 'true';
-        window.setTimeout(() => {
-          button.textContent = '复制';
-          button.dataset.copied = 'false';
-        }, 1400);
       } catch {
         button.textContent = '复制失败';
-        window.setTimeout(() => {
-          button.textContent = '复制';
-        }, 1800);
+        button.dataset.copied = 'false';
       }
+      button.setAttribute('aria-label', button.textContent ?? '复制代码');
+      resetTimer = window.setTimeout(() => {
+        button.textContent = '复制';
+        button.setAttribute('aria-label', '复制代码');
+        button.dataset.copied = 'false';
+      }, 1800);
     });
   });
 }
 
 /** 目录高亮：滚动到哪个标题就点亮哪一条 */
 function setupToc(): void {
+  const contents = document.querySelector<HTMLDetailsElement>('.article-contents');
+  contents?.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a[href^="#"]')) {
+      contents.open = false;
+    }
+  });
+
   const toc = document.querySelector<HTMLElement>('[data-toc]');
   if (!toc) return;
 

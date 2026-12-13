@@ -58,10 +58,8 @@
 
   /* 虹膜（夜间） */
   --iris-core: #f2eadf;
-  --iris-mid: #d9a441;
-  --iris-outer: #9b8cf0;
-  --haze-inner: #d9a441;
-  --haze-outer: #4a3f7a;
+  --iris-mid: #f5ba62;
+  --iris-outer: #9dd9ef;
   --limbus: #05070c;
   --pupil: #04050a;
   --pupil-edge: #3a2a12;
@@ -110,8 +108,6 @@ html[data-theme='light'] {
   --iris-core: #3a2a18;
   --iris-mid: #8a5600;
   --iris-outer: #6b6152;
-  --haze-inner: #c8a86e;
-  --haze-outer: #8a7f6a;
   --limbus: #2b2117;
   --pupil: #231a12;
   --pupil-edge: #5a4327;
@@ -334,15 +330,41 @@ html[data-theme='light'] {
   :root {
     --nav-h: 56px;
   }
+  .site-nav__inner {
+    gap: 4px;
+    padding-inline: var(--gutter) max(6px, calc(var(--gutter) - 12px));
+  }
   .nav-links {
-    gap: 16px;
+    gap: clamp(0px, calc(10vw - 33px), 16px);
     font-size: 0.875rem;
+    line-height: 1.4;
   }
   .nav-links a {
-    padding-block: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+  .nav-links a::after {
+    inset-inline: 8px;
   }
   .wordmark {
     font-size: 1.125rem;
+    align-items: center;
+    min-height: 44px;
+    gap: 5px;
+  }
+  .wordmark__dot {
+    flex: none;
+    transform: translateY(4px);
+  }
+}
+
+@media (max-width: 319px) {
+  .nav-links a[href='/'] {
+    display: none;
   }
 }
 
@@ -359,7 +381,10 @@ html[data-theme='light'] {
 
 .hero__stage {
   position: absolute;
-  inset: 0;
+  inset: 51% 0 auto;
+  height: min(86%, 58vw);
+  transform: translateY(-50%);
+  container-type: size;
   z-index: 0;
   pointer-events: none;
 }
@@ -370,7 +395,6 @@ html[data-theme='light'] {
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 900ms var(--ease-out);
 }
 
 .iris-canvas[data-ready='true'] {
@@ -385,10 +409,40 @@ html[data-theme='light'] {
   place-items: center;
 }
 
-.iris-static svg {
-  width: min(78vmin, 720px);
+/* 与正交相机同心，画幅高度对应 2.64 个世界单位，视轴上移 0.12。 */
+.iris-static svg,
+.iris-art {
+  position: absolute;
+  top: 45.45455%;
+  left: 50%;
+  width: 98.485cqmin;
+  max-width: none;
   height: auto;
+  transform: translate(-50%, -50%);
   overflow: visible;
+}
+
+.iris-art {
+  width: 75.758cqmin;
+  border-radius: 50%;
+  mask-image: radial-gradient(closest-side, #000 78%, transparent 98%);
+}
+
+/* 静态昼版按同一张纹理的亮度上墨，透出原本的纸纹。 */
+html[data-theme='light'] .iris-art {
+  visibility: hidden;
+}
+
+html[data-theme='light'] .iris-static:not(:has(+ canvas[data-ready='true']))::before {
+  content: '';
+  position: absolute;
+  width: 75.758cqmin;
+  aspect-ratio: 1;
+  top: 45.45455%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, #321605 23%, #893f0a 38%, #142327 60%, #1d2e32 100%);
+  mask: url('../assets/iris.webp') center / cover luminance;
 }
 
 .hero__veil {
@@ -396,12 +450,8 @@ html[data-theme='light'] {
   inset: 0;
   z-index: 1;
   background:
-    radial-gradient(
-      120% 80% at 50% 36%,
-      transparent 30%,
-      color-mix(in srgb, var(--bg) 88%, transparent) 100%
-    ),
-    linear-gradient(to bottom, transparent 42%, color-mix(in srgb, var(--bg) 70%, transparent) 68%, var(--bg) 92%);
+    radial-gradient(ellipse 40% 38% at max(15%, 50% - 485px) 75%, var(--bg) 38%, transparent 78%),
+    linear-gradient(to bottom, transparent 52%, color-mix(in srgb, var(--bg) 45%, transparent) 73%, var(--bg) 96%);
   pointer-events: none;
 }
 
@@ -416,12 +466,12 @@ html[data-theme='light'] {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   letter-spacing: 0.18em;
-  color: var(--text-3);
+  color: var(--gold);
   margin-bottom: 28px;
 }
 
 .hero__title {
-  font-size: clamp(2.75rem, 7.2vw, 5.5rem);
+  font-size: clamp(2.75rem, 6.8vw, 5.5rem);
   line-height: 0.98;
   letter-spacing: -0.025em;
   font-weight: 300;
@@ -451,6 +501,13 @@ html[data-theme='light'] {
   font-size: 0.9375rem;
 }
 
+.hero__counts {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+}
+
 .hero__scroll {
   display: inline-flex;
   align-items: center;
@@ -475,27 +532,179 @@ html[data-theme='light'] {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
   align-items: flex-end;
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   letter-spacing: 0.1em;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
-.hero__ticks [data-active='true'] {
+.hero__ticks a {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 12px;
+  transition: color var(--dur-quick) var(--ease-out);
+}
+
+.hero__ticks a::after {
+  content: '';
+  width: 24px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0.45);
+  transform-origin: right;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.hero__ticks a span:first-child {
+  font-family: var(--font-serif);
+  font-size: 0.875rem;
+  opacity: 0;
+  transform: translateX(6px);
+  transition: opacity var(--dur-quick), transform var(--dur-quick) var(--ease-out);
+}
+
+.hero__ticks :is([data-active='true'], a:hover, a:focus-visible) {
   color: var(--gold);
 }
 
-@media (max-width: 767px) {
-  .hero__ticks {
-    display: none;
+.hero__ticks a:is(:hover, :focus-visible)::after {
+  transform: scaleX(1);
+}
+
+.hero__ticks a:is(:hover, :focus-visible) span:first-child {
+  opacity: 1;
+  transform: none;
+}
+
+@media (hover: none) {
+  .hero__ticks a span:first-child {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 窗口高度不足时，收紧文案以避开水平的观测轴。 */
+@media (min-width: 768px) and (max-height: 760px) and (orientation: landscape) {
+  .hero__inner {
+    padding-bottom: 6svh;
   }
   .hero__title {
-    font-size: clamp(2.5rem, 12vw, 3.25rem);
+    font-size: min(6.8vw, 10svh);
+    margin-bottom: 2.2svh;
+  }
+  .hero__eyebrow {
+    margin-bottom: 2.6svh;
+  }
+  .hero__meta {
+    margin-top: 3.6svh;
+  }
+}
+
+/* 手机端先为文字留足空间，再用余下的区域容纳整只虹膜。 */
+@media (max-width: 767px), (orientation: portrait), (max-height: 500px) {
+  .hero {
+    padding-top: var(--nav-h);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(220px, 1fr) auto;
+  }
+  .hero__stage {
+    position: relative;
+    inset: auto;
+    height: auto;
+    transform: none;
+    align-self: stretch;
+  }
+  .iris-canvas,
+  .iris-static svg {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    max-width: none;
+    transform: translate(-50%, -50%);
+    width: 100.455cqmin;
+    height: 100.455cqmin;
+  }
+  .iris-canvas {
+    width: 102cqmin;
+    height: 102cqmin;
+    transform: translate(-50%, calc(-50% + var(--iris-offset, 0%)));
+  }
+  .iris-orbits {
+    display: none;
+  }
+  .iris-art,
+  html[data-theme='light'] .iris-static:not(:has(+ canvas[data-ready='true']))::before {
+    width: 77.273cqmin;
+    top: 50%;
+  }
+  .hero__ticks,
+  .hero__veil {
+    display: none;
+  }
+  .hero__inner {
+    padding-block: 16px max(24px, 6svh, env(safe-area-inset-bottom));
+  }
+  .hero__eyebrow {
+    font-size: 0.6875rem;
+    letter-spacing: 0.16em;
+    color: var(--gold);
+    margin-bottom: clamp(14px, 2.5svh, 24px);
+  }
+  .hero__title {
+    font-size: clamp(2.5rem, 12vw, 3.5rem);
+    line-height: 1.1;
+    margin-bottom: 16px;
   }
   .hero__lede {
     font-size: 1rem;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .hero__meta {
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-top: clamp(20px, 4svh, 36px);
+    border-top: 1px solid var(--line-strong);
+    padding-top: 6px;
+  }
+  .hero__counts {
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+  .hero__scroll {
+    min-height: 44px;
+    gap: 8px;
+    color: var(--text-2);
+    letter-spacing: 0.08em;
+  }
+  .hero__scroll-line {
+    width: 7px;
+    height: 7px;
+    background: none;
+    border-right: 1px solid var(--gold);
+    border-bottom: 1px solid var(--gold);
+    transform: translate(2px, -2px) rotate(45deg);
+    margin-right: 5px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero {
+    grid-template-columns: 44% minmax(0, 1fr);
+    grid-template-rows: minmax(240px, 1fr);
+    align-items: center;
+  }
+  .hero__inner {
+    padding-block: 20px;
+  }
+  .hero__title {
+    font-size: 2.5rem;
+  }
+  .hero__meta {
+    margin-top: 14px;
   }
 }
 
@@ -537,7 +746,7 @@ html[data-theme='light'] {
     transform var(--dur-quick) var(--ease-out);
 }
 
-.index-row:hover .index-row__title {
+.index-row:is(:hover, :focus-visible) .index-row__title {
   color: var(--gold);
   transform: translateX(4px);
 }
@@ -561,7 +770,8 @@ html[data-theme='light'] {
 
 @media (max-width: 767px) {
   .index-row {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 6px 12px;
     min-height: 76px;
     padding-block: 18px;
   }
@@ -569,8 +779,23 @@ html[data-theme='light'] {
     font-size: 1.375rem;
   }
   .index-row__desc {
+    grid-column: 2 / -1;
+    margin: 0;
     font-size: 0.875rem;
+    text-wrap: pretty;
   }
+}
+
+.index-row__meta::after {
+  content: '→';
+  display: inline-block;
+  margin-left: clamp(12px, 2.4vw, 36px);
+  color: var(--gold);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.index-row:is(:hover, :focus-visible) .index-row__meta::after {
+  transform: translateX(4px);
 }
 
 /* ---------------------------------------------------------------------------
@@ -612,9 +837,34 @@ html[data-theme='light'] {
 }
 
 @media (max-width: 767px) {
+  .site-footer {
+    margin-top: 56px;
+    padding-block: 32px max(24px, env(safe-area-inset-bottom));
+  }
   .site-footer__grid {
-    grid-template-columns: 1fr;
-    gap: 28px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .site-footer__col:last-child {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 0.75rem;
+  }
+  .site-footer__col:last-child .site-footer__label {
+    display: none;
+  }
+  .site-footer__col p {
+    margin: 0;
+  }
+  .site-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
 
@@ -765,24 +1015,59 @@ html[data-theme='light'] {
 }
 
 @media (max-width: 767px) {
-  .post-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-    padding-block: 18px;
+  .page-head {
+    padding-block: calc(var(--nav-h) + 36px) 28px;
   }
-  .post-row__date {
-    order: -1;
+  .page-head__meta {
+    margin-top: 10px;
+  }
+  .page-head__lede {
+    margin-top: 14px;
+    font-size: 1rem;
+    text-wrap: pretty;
+  }
+  .category-bar {
+    justify-content: space-between;
+    gap: 4px;
+    padding-block: 4px;
+    font-size: 0.875rem;
+  }
+  .category-bar a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .category-bar a::after {
+    bottom: -5px;
+    height: 2px;
+  }
+  .category-bar__count {
+    margin-left: 4px;
+  }
+  .post-row {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding-block: 22px;
+  }
+  .post-row__title,
+  .post-row__summary {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
   }
   .post-row__title {
-    font-size: 1.1875rem;
+    font-size: 1.25rem;
+    line-height: 1.45;
   }
   .post-row__summary {
-    grid-column: auto;
+    margin-top: 0;
     -webkit-line-clamp: 2;
   }
   .post-row__meta {
-    grid-column: auto;
-    grid-row: auto;
+    grid-column: 2;
+    gap: 6px;
+    font-size: 0.75rem;
   }
 }
 
@@ -882,25 +1167,36 @@ html[data-theme='light'] {
 
 @media (max-width: 767px) {
   .project-row {
-    grid-template-columns: 32px 96px minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: 24px minmax(0, 1fr) 20px;
+    align-items: baseline;
+    gap: 12px;
+    padding-block: 22px;
+    overflow-wrap: anywhere;
+  }
+  .project-row:first-child {
+    border-top: 1px solid var(--line);
+  }
+  .project-row__cover {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .project-row__cover--empty {
+    display: none;
   }
   .project-row__arrow {
-    display: none;
+    color: var(--gold);
   }
   .project-row__title {
-    font-size: 1.125rem;
+    font-size: 1.1875rem;
   }
   .project-row__desc {
-    font-size: 0.875rem;
-    margin: 4px 0 8px;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    display: block;
+    font-size: 0.9375rem;
+    margin: 6px 0 12px;
+    text-wrap: pretty;
   }
-  .project-row__tags span:nth-child(n + 3) {
-    display: none;
+  .project-row__tags {
+    gap: 4px 12px;
   }
 }
 
@@ -1029,7 +1325,24 @@ html[data-theme='light'] {
     position: static;
   }
   .portrait__frame {
-    max-width: 320px;
+    aspect-ratio: 2 / 1;
+    max-height: 220px;
+    width: 100%;
+  }
+  .portrait__frame svg {
+    height: min(36vw, 170px);
+    width: auto;
+  }
+  .portrait__caption {
+    display: none;
+  }
+  .about-section {
+    margin-top: 40px;
+  }
+  .kv {
+    grid-template-columns: 4em minmax(0, 1fr);
+    gap: 10px 12px;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -1159,9 +1472,60 @@ html[data-theme='light'] {
   }
 }
 
+.article-contents {
+  display: none;
+}
+
 @media (max-width: 1199px) {
   .article-aside {
     display: none;
+  }
+  .article-contents {
+    display: block;
+    margin-top: 6px;
+    border-block: 1px solid var(--line);
+    font: 0.9375rem/1.6 var(--font-sans);
+  }
+  .article-contents summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    cursor: pointer;
+    list-style: none;
+  }
+  .article-contents summary::-webkit-details-marker {
+    display: none;
+  }
+  .article-contents summary::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border: solid var(--gold);
+    border-width: 0 1px 1px 0;
+    margin-right: 6px;
+    transform: rotate(45deg);
+  }
+  .article-contents[open] summary::after {
+    transform: rotate(225deg);
+  }
+  .article-contents ol {
+    padding-bottom: 8px;
+    color: var(--text-2);
+  }
+  .article-contents a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 8px;
+    overflow-wrap: anywhere;
+  }
+  .article-contents [data-depth='3'] {
+    padding-left: 1.25em;
+    font-size: 0.875rem;
+  }
+  .article-contents a:is(:hover, :focus-visible, :active) {
+    color: var(--gold);
   }
 }
 
@@ -1458,14 +1822,10 @@ html[data-theme='light'] {
 
 .code-block pre {
   margin: 0;
-  padding-top: 44px;
+  padding-top: 12px;
 }
 
 .code-block__bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
   height: 34px;
   display: flex;
   align-items: center;
@@ -1755,7 +2115,7 @@ html[data-theme='light'] .theme-toggle [data-icon='moon'],
 
 /* ===========================================================================
    V2 · 千面之眼 / 双主题
-   夜间：深渊里的一台旧观测仪（虚空层 + 非对称暗角 + 星尘 + 观察介质）
+   夜间：深渊里的一台旧观测仪（虚空层 + 非对称暗角 + 星尘 + 轨道）
    白天：犊皮纸上的观测图版（纤维 + 帘纹 + 霉斑 + 墨 + 黄铜）
    —— 两套主题共用同一份粒子几何与渲染器，切换只改令牌与 material.blending。
    =========================================================================== */
@@ -1801,28 +2161,6 @@ html[data-theme='dark'] .hero__stage::after {
   mask-image: radial-gradient(closest-side circle at 50% 44%, transparent 34%, #000 62%, transparent 96%);
 }
 
-/* 观察介质：只在眼睛周围雾化 —— 不是玻璃卡片 */
-.iris-lens {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: none;
-  pointer-events: none;
-}
-
-html[data-theme='dark'] .iris-lens {
-  display: block;
-  -webkit-backdrop-filter: blur(1.4px) saturate(1.12) brightness(1.05);
-  backdrop-filter: blur(1.4px) saturate(1.12) brightness(1.05);
-  -webkit-mask-image: radial-gradient(closest-side circle at 50% 46%, #000 26%, rgba(0, 0, 0, 0.35) 56%, transparent 100%);
-  mask-image: radial-gradient(closest-side circle at 50% 46%, #000 26%, rgba(0, 0, 0, 0.35) 56%, transparent 100%);
-}
-
-/* 玻璃边缘：两根极淡的细线，暗示"隔着介质看" */
-html[data-theme='dark'] .iris-lens::after {
-  content: none;
-}
-
 /* ---------------------------------------------------------------- 昼：纸 */
 html[data-theme='light'] {
   background: var(--paper);
@@ -1848,7 +2186,7 @@ html[data-theme='light'] body::before {
   background-repeat: repeat, no-repeat;
 }
 
-/* 纸的"使用痕迹"：两处霉斑 + 一道折痕，单独一层，避免和颗粒混在一起 */
+/* 纸的"使用痕迹"：三处浅色斑，单独一层，避免和颗粒混在一起 */
 html[data-theme='light'] body::after {
   content: '';
   position: fixed;
@@ -1859,20 +2197,8 @@ html[data-theme='light'] body::after {
   background-image:
     radial-gradient(closest-side at 17% 24%, rgba(139, 94, 40, 0.10), transparent 100%),
     radial-gradient(closest-side at 83% 72%, rgba(120, 70, 35, 0.09), transparent 100%),
-    radial-gradient(closest-side at 61% 95%, rgba(120, 70, 35, 0.06), transparent 100%),
-    linear-gradient(90deg, transparent 33%, rgba(90, 70, 40, 0.08) 33.2%, rgba(255, 250, 240, 0.16) 33.5%, transparent 33.8%);
+    radial-gradient(closest-side at 61% 95%, rgba(120, 70, 35, 0.06), transparent 100%);
   background-repeat: no-repeat;
-}
-
-/* 纸上的虹膜：像印上去的图版，不是发光的粒子 */
-html[data-theme='light'] .hero__veil {
-  /* 白天不要大圆渐隐（会变成一圈"灰盘"），只用底部渐变托住文字 */
-  background: linear-gradient(
-    to bottom,
-    transparent 52%,
-    color-mix(in srgb, var(--paper) 62%, transparent) 74%,
-    var(--paper) 93%
-  );
 }
 
 html[data-theme='light'] .iris-static svg {
@@ -1909,16 +2235,9 @@ html[data-theme='light'] .prose pre {
   html[data-theme='dark'] .hero__stage::after {
     display: none;
   }
-  .iris-lens {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }
 
 /* 昼间的外圈光晕：纸上的紫晕会显脏，压到极淡 */
-html[data-theme='light'] .iris-static circle[fill='url(#iris-halo)'] {
-  opacity: 0.35;
-}
 html[data-theme='light'] .iris-static ellipse,
 html[data-theme='light'] .iris-static circle[fill='none'] {
   stroke-opacity: 0.55;
@@ -1962,118 +2281,106 @@ html[data-theme='light'] .iris-static circle[fill='none'] {
 }
 
 @media (max-width: 767px) {
-  /* 移动端关掉观察介质的 backdrop-filter：合成开销高，收益低 */
-  .iris-lens,
-  html[data-theme='dark'] .iris-lens {
-    display: none !important;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
   /* 星尘减量 */
   html[data-theme='dark'] .hero__stage::after {
     opacity: 0.32;
     background-size: 320px 320px;
   }
 
-  /* 触摸目标：不小于 44×44 */
-  .site-nav a,
-  .site-nav button,
-  .theme-toggle {
-    min-height: 44px;
-    min-width: 44px;
-  }
-  .site-nav a {
-    display: inline-flex;
-    align-items: center;
-    padding-inline: 6px;
-  }
-
-  .category-bar a,
-  .category-bar span {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .post-row {
-    padding-block: 20px;
-  }
-
-  .pager a {
-    min-height: 60px;
-  }
-
-  /* 移动端的标题与正文比例 */
-  .hero__title {
-    font-size: clamp(2.4rem, 11vw, 3.4rem);
-  }
   .page-head__title {
     font-size: clamp(1.9rem, 8vw, 2.6rem);
   }
-}
-
-@media (max-width: 400px) {
-  .site-nav {
-    gap: 2px;
+  html[data-theme] .site-nav[data-solid='true'] {
+    background: var(--bg);
   }
-  .site-nav a {
-    font-size: 0.8125rem;
-    padding-inline: 4px;
+  .article-shell {
+    padding-top: calc(var(--nav-h) + 20px);
   }
-  .wordmark {
-    font-size: 1.05rem;
-  }
-}
-
-/* 触摸设备不需要 hover 反色 */
-@media (hover: none) {
-  .post-row:hover .post-row__title,
-  .index-row:hover .index-row__title {
-    color: inherit;
-  }
-}
-
-/* 触摸目标补强：面包屑、标签、页脚链接默认是行内元素，min-height 不生效 */
-@media (max-width: 767px) {
-  .article-crumb a,
-  .tag-list a,
-  .site-footer a,
-  .pager a,
-  .index-row__num {
-    display: inline-flex;
-    align-items: center;
-    min-height: 40px;
-  }
-  .article-crumb a,
-  .tag-list a {
-    padding-inline: 4px;
-  }
-  .category-bar a {
-    min-width: 44px;
-    justify-content: center;
-  }
-  /* 代码块在窄屏缩小字号，减少横向滚动距离 */
-  .prose pre,
-  .code-block pre {
-    font-size: 0.75rem;
-    line-height: 1.65;
-  }
-}
-
-/* 触摸目标补强（用真实类名）：面包屑、元信息里的标签 */
-@media (max-width: 767px) {
-  .crumbs a,
-  .article-meta a,
-  .post-row__meta a,
-  .site-footer a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 40px;
-    padding-inline: 4px;
+  .article-head {
+    margin-bottom: 28px;
   }
   .crumbs {
-    flex-wrap: wrap;
-    row-gap: 0;
+    gap: 0 8px;
+    align-items: center;
+    margin-bottom: 14px;
+    font-size: 0.75rem;
+  }
+  .crumbs a,
+  .article-meta a,
+  .tag-cloud a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+  .article-title {
+    font-size: clamp(1.65rem, 7.5vw, 2rem);
+    line-height: 1.35;
+    margin-bottom: 12px;
+  }
+  .article-dek {
+    font-size: 1.0625rem;
+    text-wrap: pretty;
+  }
+  .article-meta {
+    gap: 0 12px;
+    margin-top: 16px;
+    padding-top: 4px;
+  }
+  /* 日期与分类已在面包屑中显示。 */
+  .article-meta__repeat {
+    display: none;
+  }
+  .prose:not([data-kind='poem']) {
+    font-size: 1.0625rem;
+  }
+  .prose h2 {
+    margin-top: 2em;
+    font-size: 1.4375rem;
+  }
+  .prose pre {
+    font-size: 0.8125rem;
+    line-height: 1.65;
+  }
+  .code-block__bar,
+  .copy-btn {
+    height: 44px;
+  }
+  .copy-btn {
+    min-width: 44px;
+  }
+  .pager {
+    margin-top: 48px;
+    gap: 12px;
+    padding-top: 20px;
+  }
+  .pager > span:empty {
+    display: none;
+  }
+  .pager a {
+    min-height: 60px;
+  }
+}
+
+@media (hover: none) {
+  .post-row:hover .post-row__title,
+  .index-row:hover .index-row__title,
+  .project-row:hover .project-row__title {
+    color: inherit;
+    transform: none;
+  }
+  .nav-links a:not([aria-current]):hover::after {
+    transform: scaleX(0);
+  }
+  :is(.post-row, .index-row, .project-row):active {
+    background: color-mix(in srgb, var(--gold) 6%, transparent);
+  }
+  :is(.nav-links a, .theme-toggle, .hero__scroll, .category-bar a, .article-contents summary):active {
+    color: var(--gold);
+  }
+}
+
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  :is(.index-row, .post-row, .project-row, .nav-links a, .theme-toggle, .hero__scroll, .category-bar a, .article-contents summary):active {
+    translate: 0 1px;
   }
 }

@@ -1,4 +1,5 @@
 ---
+import iris from '../../assets/iris.webp';
 import { PROFILE } from '../../data/profile';
 
 interface Props {
@@ -58,26 +59,22 @@ const rows = [
 <section class="hero" data-hero>
   <div class="hero__stage" aria-hidden="true">
     <div class="iris-static">
+      <img class="iris-art" data-static-pupil src={iris.src} alt="" width={iris.width} height={iris.height} fetchpriority="high" />
       <svg viewBox="-1.3 -1.3 2.6 2.6" role="presentation" focusable="false">
-        <defs>
-          <radialGradient id="iris-pupil" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="var(--gold)" stop-opacity="0.22" />
-            <stop offset="55%" stop-color="var(--gold)" stop-opacity="0.05" />
-            <stop offset="100%" stop-color="var(--gold)" stop-opacity="0" />
-          </radialGradient>
-          <radialGradient id="iris-halo" cx="50%" cy="50%" r="50%">
-            <stop offset="52%" stop-color="var(--violet)" stop-opacity="0.10" />
-            <stop offset="100%" stop-color="var(--violet)" stop-opacity="0" />
-          </radialGradient>
-          <radialGradient id="iris-core" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="var(--pupil)" stop-opacity="0.98" />
-            <stop offset="72%" stop-color="var(--pupil)" stop-opacity="0.92" />
-            <stop offset="100%" stop-color="var(--pupil)" stop-opacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* 光晕交给 CSS 背景，静态层不再画大圆（白天会变成灰盘） */}
-
+        {/* 从左右两侧收束的轨迹与恒星定位点，留出中心交给球面。 */}
+        <g class="iris-orbits">
+          {[-1, 1].map((side) => (
+            <g transform={`scale(${side} 1)`} fill="none" stroke="var(--gold)">
+              <path d="M0.65 -0.89 Q1.28 -0.73 1.98 0 Q1.28 0.73 0.65 0.89" stroke-width="0.003" opacity="0.33" />
+              <path d="M0.86 -0.8 Q1.36 -0.60 2.06 0.086 M0.86 0.8 Q1.36 0.60 2.06 -0.086" stroke-dasharray="0.004 0.022" stroke-width="0.004" opacity="0.5" />
+              <path d="M1.23 0 H2.14" stroke-width="0.002" opacity="0.43" />
+              <circle cx="1.98" r="0.05" stroke-width="0.002" opacity="0.54" />
+              <path d="M1.98 -0.035 L1.986 -0.006 L2.015 0 L1.986 0.006 L1.98 0.035 L1.974 0.006 L1.945 0 L1.974 -0.006 Z" fill="var(--gold)" stroke="none" />
+              <circle cx="1.47" r="0.008" fill="var(--gold)" stroke="none" />
+              <circle cx="1.51" r="0.014" stroke-width="0.003" opacity="0.66" />
+            </g>
+          ))}
+        </g>
         {/* 仪器环：外圈双线 + 偏移 2° 的椭圆（"结构本身有点不对"） */}
         <ellipse
           cx="0"
@@ -91,17 +88,19 @@ const rows = [
           transform="rotate(-2.2)"
         />
         <circle cx="0" cy="0" r="1.02" fill="none" stroke="var(--line-strong)" stroke-width="0.004" />
-        <circle cx="0" cy="0" r="0.985" fill="none" stroke="var(--limbus)" stroke-opacity="0.55" stroke-width="0.018" />
-        <circle cx="0" cy="0" r="0.78" fill="none" stroke="var(--line)" stroke-width="0.0028" />
-        <circle cx="0" cy="0" r="0.55" fill="none" stroke="var(--line)" stroke-width="0.0024" />
-
-        {/* 瞳孔：静态层也要有一只"眼"，否则降级时只剩一圈环 */}
-        <circle data-static-pupil cx="0" cy="0" r="0.30" fill="url(#iris-core)" />
-        <circle data-static-pupil cx="0" cy="0" r="0.30" fill="none" stroke="var(--gold)" stroke-opacity="0.4" stroke-width="0.004" />
-
-        {/* 角膜高光 */}
-        <circle data-static-pupil cx="-0.3" cy="0.3" r="0.055" fill="var(--catch)" opacity="0.16" />
-        <circle data-static-pupil cx="-0.3" cy="0.3" r="0.02" fill="var(--catch)" opacity="0.3" />
+        <circle cx="0" cy="0" r="0.985" fill="none" stroke="var(--limbus)" stroke-opacity="0.55" stroke-width="0.005" />
+        <g data-static-pupil>
+          <circle r="0.25" fill="var(--pupil)" />
+          <ellipse cx="-0.127" cy="-0.117" rx="0.028" ry="0.014" transform="rotate(-35 -0.127 -0.117)" fill="var(--catch)" opacity="0.9" />
+          <circle cx="-0.094" cy="-0.17" r="0.009" fill="var(--catch)" />
+        </g>
+        <g stroke-linecap="round" fill="none" stroke="var(--gold)">
+          <circle r="1.095" stroke-width="0.003" stroke-opacity="0.58" stroke-dasharray="0.44 0.15 0.02 0.05 0.02 1.04" transform="rotate(-62)" />
+          <circle r="1.13" stroke-width="0.008" stroke-opacity="0.65" stroke-dasharray="0.001 0.147" />
+          {[0, 90, 180, 270].map((angle) => (
+            <path transform={`rotate(${angle})`} d="M0 -1.195 L0.014 -1.16 L0 -1.125 L-0.014 -1.16 Z" stroke-width="0.004" fill="var(--gold)" />
+          ))}
+        </g>
 
         <g stroke-linecap="round">
           {
@@ -111,8 +110,8 @@ const rows = [
                 y1={tick.y1}
                 x2={tick.x2}
                 y2={tick.y2}
-                stroke={tick.major ? 'var(--gold)' : 'var(--line-strong)'}
-                stroke-opacity={tick.major ? 0.85 : tick.minor ? 0.5 : 0.28}
+                stroke={tick.major || tick.minor ? 'var(--gold)' : 'var(--text-3)'}
+                stroke-opacity={tick.major ? 0.85 : tick.minor ? 0.95 : 0.65}
                 stroke-width={tick.major ? 0.006 : 0.003}
               />
             ))
@@ -132,9 +131,6 @@ const rows = [
     </div>
 
     <canvas class="iris-canvas" data-iris></canvas>
-
-    {/* 夜间的"观察介质"：只在眼睛周围雾化，不是一张玻璃卡片 */}
-    <div class="iris-lens" aria-hidden="true"></div>
   </div>
 
   <div class="hero__veil" aria-hidden="true"></div>
@@ -151,15 +147,20 @@ const rows = [
         <span class="hero__scroll-line" aria-hidden="true"></span>
         向下 · SCROLL
       </a>
-      <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-3); letter-spacing: 0.08em;">
+      <span class="hero__counts">
         {postCount} 篇笔记 · {projectCount} 个项目
       </span>
     </div>
   </div>
 
-  <div class="hero__ticks" aria-hidden="true">
-    {rows.map((row) => <span data-tick={row.id}>{row.n}</span>)}
-  </div>
+  <nav class="hero__ticks" aria-label="快速访问">
+    {rows.map((row) => (
+      <a href={row.href} data-tick={row.id}>
+        <span>{row.title}</span>
+        <span aria-hidden="true">{row.n}</span>
+      </a>
+    ))}
+  </nav>
 </section>
 
 <section class="shell index-band" id="index" aria-label="站点索引">
@@ -266,10 +267,12 @@ const rows = [
       }
     }
 
-    if (tier) {
-      import('../../scripts/iris/renderer')
-        .then((mod) => {
-          mod.start(canvas, tier as 'high' | 'mid' | 'low');
+    const artwork = document.querySelector<HTMLImageElement>('.iris-art');
+    const quality = tier;
+    if (quality && artwork) {
+      Promise.all([import('../../scripts/iris/renderer'), artwork.decode()])
+        .then(([mod]) => {
+          mod.start(canvas, quality, artwork);
         })
         .catch(() => {
           canvas.dataset.ready = 'false';
