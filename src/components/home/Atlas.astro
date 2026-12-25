@@ -1,0 +1,67 @@
+---
+import { postHref, readingMinutes, type Post } from '../../lib/posts';
+const { posts } = Astro.props as { posts: Post[] };
+const sections = [['cs','工程'],['ai','智能'],['math','数学'],['poem','诗歌']];
+const lines = (category: string) => Array.from({length: 19}, (_, i) => {
+  const h = i / 18;
+  return Array.from({length: 101}, (_, j) => {
+    const u = j / 100, a = 2 * Math.PI * u;
+    let x = u * 300, y = 78;
+    if (category === 'cs') {
+      x = 150 + 74 * Math.cos(a) * Math.cos(3*h) - 28 * Math.sin(a) * Math.sin(3*h);
+      y += 66 * Math.cos(a) * Math.sin(3*h) + 27 * Math.sin(a) * Math.cos(3*h);
+    } else if (category === 'ai') {
+      y += (h-.5)*92*Math.cos(2*a) + 23*Math.sin(a+2*h);
+    } else if (category === 'math') {
+      x = 150 + 98 * Math.sin(3*a + h*1.25);
+      y += 52 * Math.sin(2*a);
+    } else {
+      y += 32 + h*37 - 62 * Math.exp(-((u-.64)**2)*15) * (.64+.36*Math.sin(2.3*a+4*h)) + 7*Math.sin(a*1.4+3*h);
+    }
+    return x.toFixed(1)+','+y.toFixed(1);
+  }).join(' ');
+});
+---
+<section class="atlas shell" id="index" aria-labelledby="atlas-heading">
+  <header>
+    <div><p class="folio">03　/　FIELD NOTES</p><h2 id="atlas-heading">观察笔记<span>。</span></h2></div>
+    <a href="/writing/">全部 {posts.length} 篇　↗</a>
+  </header>
+  <div class="plates">
+    {sections.map(([key,name])=>{
+      const post = posts.find(p => p.data.category === key);
+      return post && <a class="plate" href={postHref(post)}>
+        <div class="engraving">
+          <svg viewBox="0 0 300 160" aria-hidden="true">
+            {lines(key).map((points,i)=><polyline points={points} fill="none" stroke="currentColor" stroke-width=".85" opacity={.35+.6*(i%5)/4} />)}
+            {key==='poem' && <circle cx="108" cy="45" r="14" fill="currentColor"/>}
+          </svg>
+        </div>
+        <small>{name}　/　{key.toUpperCase()} <span>{readingMinutes(post)} 分钟</span></small>
+        <h3>{post.data.title}</h3>
+      </a>
+    })}
+  </div>
+</section>
+<style>
+.atlas{padding-block:clamp(50px,8vw,114px);scroll-margin-top:var(--nav-h)}
+header,small{display:flex;align-items:baseline;justify-content:space-between}
+header{margin-bottom:32px}
+header a,small{font: .8rem var(--font-mono);color:var(--gold)}
+h2,h3{font-family:var(--font-serif);font-weight:400}
+h2{font-size:clamp(1.65rem,3vw,2.45rem)}
+h3{font-size:clamp(1.1rem,1.55vw,1.45rem);line-height:1.55;margin-top:12px;text-wrap:balance}
+.plates{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(16px,2vw,32px)}
+.plate{color:var(--text);min-width:0}
+small span{color:var(--text-2)}
+.engraving{overflow:hidden;margin-bottom:20px;background:radial-gradient(ellipse,color-mix(in srgb,currentColor 11%,transparent),transparent 82%);color:var(--gold);border-block:1px solid var(--line)}
+.plate:nth-child(even) .engraving{color:color-mix(in srgb,#56a3ac 75%,var(--text))}
+svg{display:block;width:100%;transition:transform .8s ease}
+.plate:is(:hover,:focus-visible) h3{color:var(--gold)}
+@media(prefers-reduced-motion:no-preference){
+.plate:is(:hover,:focus-visible) svg{transform:scale(1.1)}
+.plate:is(:hover,:focus-visible) polyline{stroke-dasharray:2400;animation:draw 1.2s ease-out}
+@keyframes draw{from{stroke-dashoffset:2400}to{stroke-dashoffset:0}}
+}
+@media(max-width:850px){.plates{grid-template-columns:1fr 1fr;row-gap:36px}small{font-size:.7rem}h3{font-size:1rem}}
+</style>

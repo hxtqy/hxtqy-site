@@ -1380,6 +1380,7 @@ html[data-theme='light'] .iris-static:not(:has(+ canvas[data-ready='true']))::be
 }
 
 .article-title {
+  text-wrap: balance;
   font-size: clamp(2rem, 4.2vw, 3rem);
   line-height: 1.14;
   letter-spacing: -0.02em;
@@ -2384,3 +2385,40 @@ html[data-theme='light'] .iris-static circle[fill='none'] {
     translate: 0 1px;
   }
 }
+
+/* The orbital plane shares the orthographic camera's optical axis. */
+.sky { position:absolute;inset:0;pointer-events:none;overflow:hidden;
+ background:radial-gradient(ellipse at 70% 45%,#14729e12,transparent 48%),radial-gradient(ellipse at 32% 36%,#df93230a,transparent 36%) }
+.sky i {position:absolute;width:var(--size);aspect-ratio:1;background:var(--text-2);opacity:.33;border-radius:50%}
+.sky i:nth-child(11n+1){background:var(--gold);box-shadow:0 0 9px var(--gold)}
+.sky i:nth-child(11n+1)::after{content:'';position:absolute;inset:-5px;background:currentColor;clip-path:polygon(50% 0,56% 43%,100% 50%,56% 57%,50% 100%,44% 57%,0 50%,44% 43%)}
+.ephemeris{position:absolute;top:45.45455%;left:50%;translate:-50% -50%;width:81cqmin;aspect-ratio:1;pointer-events:none}
+.ephemeris i,.ephemeris::after{position:absolute;inset:0;border-radius:50%;color:var(--gold)}
+.ephemeris i{rotate:calc(48deg + var(--i)*125deg);inset:calc(var(--i)*-1.5%)}
+.ephemeris i::before{content:'';position:absolute;inset:0;background:conic-gradient(transparent 310deg,currentColor);mask:radial-gradient(closest-side,transparent 99.2%,black 99.7%,transparent 100%);opacity:.62}
+.ephemeris i::after{content:'';position:absolute;top:0;left:50%;translate:-50% -50%;width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor,0 0 14px currentColor}
+.ephemeris i:nth-child(2){color:color-mix(in srgb,#5fb5d8 80%,var(--text))}
+.ephemeris::after{content:'';opacity:0;border:1px solid var(--gold);box-shadow:0 0 30px #60cfff40,inset 0 0 36px #58bbff36}
+.resonate{display:inline-flex;gap:9px;align-items:center;min-height:44px;cursor:pointer;color:var(--gold);font-size:.8rem;letter-spacing:.1em}
+.resonate[hidden]{display:none}
+.resonate span{font-size:1.25rem;transition:transform .55s}
+.resonate:hover span{transform:rotate(135deg) scale(1.36)}
+.hero__meta{gap:4px 24px}
+@media(max-width:1100px){.hero__meta:has(.resonate:not([hidden])) .hero__counts{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .moving .ephemeris i{animation:revolve calc(47s + var(--i)*21s) linear infinite paused}
+ .moving .ephemeris i:nth-child(2){animation-direction:reverse}
+ .moving .sky i:nth-child(3n+1){animation:glimmer 7s var(--delay) ease-in-out infinite paused}
+ .moving.in-view .ephemeris i,.moving.in-view .sky i:nth-child(3n+1){animation-play-state:running}
+ @keyframes revolve{to{rotate:calc(408deg + var(--i)*125deg)}}
+ @keyframes glimmer{50%{opacity:.85;scale:1.24}80%{opacity:.18}}
+ ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+ ::view-transition-new(root){animation:daybreak .65s cubic-bezier(.35,.1,.2,1) both}
+ @keyframes daybreak{from{clip-path:circle(0 at var(--theme-origin))}to{clip-path:circle(150vmax at var(--theme-origin))}}
+}
+
+.find-btn[hidden]{display:none}
+@media(min-width:768px){.find-btn{margin-right:-22px}}
+@media(max-width:375px){.nav-links a[href="/"]{display:none}.nav-links{gap:0}}
+.sky{mask-image:linear-gradient(transparent,black 16%,black 48%,transparent 84%)}
+@media(max-width:767px){.sky{mask-image:linear-gradient(transparent,black 18%,black 46%,transparent 65%)}}

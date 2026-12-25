@@ -19,5 +19,5 @@ const category = CATEGORY_MAP[post.data.category];
     <span aria-hidden="true">·</span>
     {readingMinutes(post)} min
   </span>
-  <p class="post-row__summary">{post.data.summary}</p>
+  <p class="post-row__summary">{post.data.author && <small>{post.data.author}　/　</small>}{post.data.summary}</p>
 </a>

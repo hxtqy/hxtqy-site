@@ -14,6 +14,7 @@ const posts = defineCollection({
   schema: ({ image }) =>
     z.object({
       title: z.string(),
+      author: z.string().optional(),
       summary: z.string().max(160),
       date: z.coerce.date(),
       updated: z.coerce.date().optional(),

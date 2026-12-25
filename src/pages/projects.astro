@@ -8,14 +8,14 @@ const active = projects.filter((project) => project.status !== 'archived').lengt
 
 <BaseLayout
   title="项目"
-  description="在维护的仓库与实验，点击直接前往 GitHub。"
+  description="可以动手试的光学实验、独立游戏和代码仓库。"
 >
   <div class="shell">
     <header class="page-head">
       <h1 class="page-head__title">项目</h1>
       <p class="page-head__meta">{PROJECTS.length} 个 · {active} 个在维护</p>
       <p class="page-head__lede">
-        这里只放还在动的东西。点任意一行直接去仓库——没有中间页，也没有截图墙。
+        从一只会回望的眼睛，到迷宫里拐弯的光。这里收着我做过的工具、游戏和实验。
       </p>
     </header>
 
@@ -25,10 +25,11 @@ const active = projects.filter((project) => project.status !== 'archived').lengt
           <a
             class="project-row"
             role="listitem"
-            href={project.repo}
-            target="_blank"
+            id={project.name}
+            href={project.href ?? project.repo}
+            target={project.repo ? '_blank' : undefined}
             rel="noopener"
-            aria-label={`${project.name} — 在 GitHub 打开`}
+            aria-label={!project.repo ? project.name : `${project.name} — 在 GitHub 打开`}
           >
             <span class="project-row__num">{String(index + 1).padStart(2, '0')}</span>
 
@@ -39,9 +40,11 @@ const active = projects.filter((project) => project.status !== 'archived').lengt
             ) : (
               <span class="project-row__cover project-row__cover--empty" aria-hidden="true">
                 <svg viewBox="-1 -1 2 2" width="56" height="56">
-                  <circle cx="0" cy="0" r="0.9" fill="none" stroke="var(--line-strong)" stroke-width="0.02" />
-                  <circle cx="0" cy="0" r="0.55" fill="none" stroke="var(--line)" stroke-width="0.015" />
-                  <circle cx="0" cy="0" r="0.2" fill="none" stroke="var(--gold)" stroke-opacity="0.5" stroke-width="0.03" />
+                  <g fill="none" stroke="var(--gold)" stroke-width=".02">
+                    {Array.from({length: 9},(_,n) => (
+                      <ellipse rx={.86-n*.038} ry={.31+index*.064} transform={`rotate(${n*(18+index*8)})`} />
+                    ))}
+                  </g>
                 </svg>
               </span>
             )}
@@ -54,7 +57,7 @@ const active = projects.filter((project) => project.status !== 'archived').lengt
               </span>
             </span>
 
-            <span class="project-row__arrow" aria-hidden="true">↗</span>
+            <span class="project-row__arrow" aria-hidden="true">{project.href ? '→' : project.repo ? '↗' : '·'}</span>
           </a>
         ))
       }

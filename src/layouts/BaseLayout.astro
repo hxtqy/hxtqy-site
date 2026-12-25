@@ -1,4 +1,5 @@
 ---
+import Finder from '../components/site/Finder.astro';
 import '../styles/global.css';
 import Nav from '../components/site/Nav.astro';
 import Footer from '../components/site/Footer.astro';
@@ -66,6 +67,7 @@ const pageTitle = title.includes('hxtqy') ? title : `${title} · hxtqy`;
   <body>
     <a class="skip-link" href="#main">跳到正文</a>
     <Nav />
+    <Finder />
     <main id="main">
       <slot />
     </main>

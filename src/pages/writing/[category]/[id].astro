@@ -1,4 +1,5 @@
 ---
+import Moonprint from '../../../components/prose/Moonprint.astro';
 import { render } from 'astro:content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { CATEGORY_MAP } from '../../../data/categories';
@@ -32,7 +33,9 @@ const jsonLd = {
   datePublished: post.data.date.toISOString(),
   dateModified: (post.data.updated ?? post.data.date).toISOString(),
   inLanguage: post.data.lang,
-  author: { '@type': 'Person', name: 'hxtqy' },
+  author: post.data.author === 'OpenAI Codex'
+    ? { '@type': 'SoftwareApplication', name: post.data.author }
+    : { '@type': 'Person', name: post.data.author ?? 'hxtqy' },
   mainEntityOfPage: new URL(postHref(post), Astro.site).href,
 };
 ---
@@ -62,6 +65,7 @@ const jsonLd = {
             {updatedLabel && <span>更新于 {updatedLabel}</span>}
             <span class:list={[!updatedLabel && 'article-meta__repeat']} aria-hidden="true">·</span>
             <span>{minutes} min</span>
+            {post.data.author && <span>撰写 · {post.data.author}</span>}
 
             {
               post.data.tags.length > 0 && (
@@ -121,6 +125,7 @@ const jsonLd = {
         </nav>
       </div>
 
+      {post.id === 'poem/after-rinsing' && <Moonprint />}
       {
         toc.length > 1 && (
           <aside class="article-aside">

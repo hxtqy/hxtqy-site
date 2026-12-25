@@ -1,0 +1,72 @@
+---
+/* A small two-colour print to accompany 洗完杯子以后. */
+let seed = 75;
+const rand = () => (seed=seed*16807%2147483647)/2147483647;
+const houses = Array.from({length:8},(_,i)=>({
+  x:i*58-28, height:40+Math.floor(rand()*98),
+  panes:Array.from({length:32},()=>rand())
+}));
+const stars = Array.from({length:72},()=>[rand()*400,rand()*245,.3+1.15*rand()]);
+---
+<aside class="moonprint">
+  <svg viewBox="0 0 400 540" aria-label="夜里的窗台，一只倒扣的杯子映着楼下的车灯" role="img">
+    <defs>
+      <linearGradient id="sky-ink" x2="0" y2="1">
+        <stop stop-color="#0a1033"/><stop offset=".52" stop-color="#3058b0"/><stop offset=".68" stop-color="#bd9390"/>
+      </linearGradient>
+      <linearGradient id="cup-glaze">
+        <stop stop-color="#26429c"/><stop offset=".09" stop-color="#80baff"/><stop offset=".2" stop-color="#1f4092"/><stop offset=".7" stop-color="#0c1336"/><stop offset=".96" stop-color="#345abb"/><stop offset="1" stop-color="#bffaff"/>
+      </linearGradient>
+      <linearGradient id="headlight">
+        <stop stop-color="#f9d48b" stop-opacity=".04"/><stop offset="1" stop-color="#ffe5a7" stop-opacity=".93"/>
+      </linearGradient>
+      <pattern id="etch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(15)">
+        <path d="M0 0V4" stroke="#111226" stroke-width="1.3"/>
+      </pattern>
+    </defs>
+    <rect width="400" height="540" fill="url(#sky-ink)"/>
+    {stars.map(([cx,cy,r])=><circle cx={cx} cy={cy} r={r} fill="#f6e7ca" opacity=".67"/>)}
+    <circle cx="265" cy="104" r="68" fill="none" stroke="#d7e9ff" opacity=".22"/>
+    <path d="M253 59 A46 46 0 1 1 223 123 A43 43 0 0 0 253 59" fill="#ffebc5"/>
+    {[179,187,196].map(y=><path d={`M-1 ${y} Q210 ${y+62} 401 ${y-8}`} fill="none" stroke="#101534"/>)}
+    <path d="M97 164v150m-16-144h32" stroke="#0e1331" stroke-width="4"/>
+    {houses.map(({x,height,panes})=><g transform={`translate(${x} ${350-height})`}>
+      <rect width="59" height={height+3} fill="#10183d"/>
+      {panes.map((a,i)=>a>.65&&Math.floor(i/4)*16+16<height&&<rect x={6+i%4*13} y={8+Math.floor(i/4)*16} width="6" height="9" fill={a>.83?'#fed699':'#577ce4'} opacity={a}/>)}
+    </g>)}
+    <path d="M0 349H400V540H0Z" fill="#172951"/>
+    <path d="M0 354H400M0 417H400" stroke="#8193cb"/>
+    <path d="M0 382H400" stroke="#816c6a" stroke-dasharray="20 26"/>
+    <g class="car">
+      <path d="M0 355 291 378V390L0 426Z" fill="url(#headlight)"/>
+      <rect x="291" y="373" rx="6" width="44" height="21" fill="#080f2c"/>
+      <rect x="290" y="376" width="3" height="14" fill="#fffacc"/>
+      <rect x="304" y="375" width="14" height="17" rx="2" fill="#395999"/>
+      <path d="M335 375v5m0 7v5" stroke="#ff6451" stroke-width="3"/>
+    </g>
+    <rect width="400" height="540" fill="url(#etch)" opacity=".42"/>
+    <path d="M0 436H400V540H0ZM36 0H53V440H36ZM369 0H377V440H369Z" fill="#080d24"/>
+    <path d="M0 441H400L0 530Z" fill="#28438a"/>
+    <ellipse cx="161" cy="477" rx="105" ry="11" fill="#070e2a"/>
+    <path d="M207 398 C275 360 278 449 208 447" fill="none" stroke="#101948" stroke-width="15"/>
+    <path d="M209 391 C270 357 272 437 210 442" fill="none" stroke="#9bb9ec" stroke-width="2"/>
+    <path d="M99 355H211L224 470Q155 488 86 470Z" fill="url(#cup-glaze)"/>
+    <ellipse cx="155" cy="355" rx="56" ry="12" fill="#b3cbf6"/>
+    <ellipse cx="155" cy="354" rx="46" ry="9" fill="#16264d"/>
+    <path d="M117 351Q156 364 192 349Q165 370 117 351" fill="#ffe59d"/>
+    <path d="M93 472Q162 487 218 472" stroke="#c5daff" fill="none"/>
+  </svg>
+  <a href="/#light">去转动杯底的光　↗</a>
+</aside>
+<style>
+.moonprint{align-self:start;position:sticky;top:calc(var(--nav-h) + 52px);width:clamp(270px,27vw,398px);justify-self:center}
+.moonprint svg{width:100%;display:block;border-radius:48% 48% 1px 1px / 36% 36% 1px 1px}
+.moonprint a{display:block;font:14px var(--font-sans);margin-top:20px;text-align:center;color:var(--text-2)}
+.moonprint a:hover{color:var(--gold)}
+@media(min-width:960px){:global(.article-grid:has(.moonprint)){grid-template-columns:minmax(0,570px) minmax(280px,1fr);gap:6vw}}
+@media(max-width:959px){.moonprint{position:static;width:min(90%,340px)}:global(.article-grid:has(.moonprint)){grid-template-columns:minmax(0,570px)}}
+@media(prefers-reduced-motion:no-preference){
+  .car{animation:park 9s ease-in-out infinite}
+  @keyframes park{0%{transform:translateX(-60px);opacity:0}15%,62%{opacity:1}55%,100%{transform:translateX(20px)}68%,100%{opacity:0}}
+}
+</style>

@@ -1,0 +1,79 @@
+---
+import {getPosts,postHref} from '../../lib/posts';
+import {sortedProjects} from '../../data/projects';
+const entries=[
+  ...(await getPosts()).map(post=>({name:post.data.title,href:postHref(post),type:post.data.category,keywords:[...post.data.tags,post.data.author,post.data.summary,({cs:'工程 计算机',ai:'智能',math:'数学',poem:'诗歌'})[post.data.category]].join(' ')})),
+  ...sortedProjects().map(item=>({name:item.name,href:item.href ?? item.repo ?? '/projects/#'+encodeURIComponent(item.name),type:'项目',keywords:[...item.tags,item.description].join(' ')})),
+];
+---
+<dialog id="finder" aria-label="搜索笔记与项目">
+  <form method="dialog">
+    <input type="search" autocomplete="off" aria-label="关键词" placeholder="搜索笔记、标签与项目" />
+    <button aria-label="关闭搜索">关闭</button>
+  </form>
+  <div class="results">
+    {entries.map(e=><a data-terms={e.keywords} href={e.href}>
+      <small>{e.type}</small><span>{e.name}</span><span aria-hidden="true">{e.href.startsWith('https')?'↗':'→'}</span>
+    </a>)}
+  </div>
+  <p aria-live="polite" id="result-count"></p>
+</dialog>
+<script>
+  const modal = document.querySelector<HTMLDialogElement>('#finder')!;
+  const opener = document.querySelector<HTMLButtonElement>('[data-find]')!;
+  const field = modal.querySelector('input')!;
+  const results = [...modal.querySelectorAll('a')];
+  let index=0;
+  const filter=()=>{
+    const terms=field.value.trim().toLowerCase().split(/\s+/);
+    const matches=results.filter(link=>{
+      const haystack=(link.textContent+' '+link.dataset.terms).toLowerCase();
+      link.hidden=!terms.every(term=>haystack.includes(term));
+      return !link.hidden;
+    });
+    index=0;
+    results.forEach(a=>a.toggleAttribute('data-active',a===matches[0]));
+    modal.querySelector('.results')!.scrollTop=0;
+    modal.querySelector('p')!.textContent=matches.length ? matches.length+' 条结果　 ·　↑ ↓ 选择　↵ 打开' : '没有匹配项。试试「虹膜」或「数学」。';
+  };
+  opener.hidden=false;
+  opener.onclick=()=>{modal.showModal();field.value='';filter();field.focus()};
+  document.addEventListener('keydown',e=>{
+    if(e.isComposing)return;
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+      e.preventDefault();
+      modal.open ? modal.close() : opener.click();
+    }
+  });
+  field.oninput=filter;
+  field.onkeydown=e=>{
+    if(e.isComposing||!['Enter','ArrowDown','ArrowUp'].includes(e.key))return;
+    e.preventDefault();
+    const matches=results.filter(a=>!a.hidden);
+    if(!matches.length)return;
+    if(e.key==='Enter'){matches[index].click();return}
+    index=(index+(e.key==='ArrowDown'?1:-1)+matches.length)%matches.length;
+    matches.forEach(a=>a.toggleAttribute('data-active',a===matches[index]));
+    matches[index].scrollIntoView({block:'nearest'});
+  };
+  modal.addEventListener('click',e=>{
+    if(e.target instanceof Element && e.target.closest('a'))modal.close();
+    const box=modal.getBoundingClientRect();
+    if(e.target===modal && (e.clientX<box.left || e.clientX>box.right || e.clientY<box.top || e.clientY>box.bottom))modal.close();
+  });
+</script>
+<style>
+dialog{margin:auto;width:min(90vw,600px);background:var(--bg);color:var(--text);border:1px solid var(--line-strong);padding:0;box-shadow:0 24px 100px #0005}
+dialog::backdrop{background:#04081299;backdrop-filter:blur(8px)}
+form,a{display:flex;align-items:center;gap:16px;padding:16px 22px}
+form{border-bottom:1px solid var(--line)}
+input{min-width:0;flex:1;background:none;outline:none;font-size:1rem}
+button,small{color:var(--gold);font: .8rem var(--font-mono);cursor:pointer}
+small{width:3em;text-transform:uppercase}
+.results{max-height:48dvh;overflow:auto;overscroll-behavior:contain}
+a{font:1rem var(--font-serif);line-height:1.5}
+a[hidden]{display:none}
+a:is(:hover,:focus-visible,[data-active]){background:color-mix(in srgb,var(--gold) 10%,transparent);color:var(--gold)}
+a span:first-of-type{flex:1}
+p{border-top:1px solid var(--line);padding:14px 22px;font:.78rem var(--font-mono);color:var(--text-2)}
+</style>

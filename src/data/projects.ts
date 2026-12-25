@@ -1,13 +1,14 @@
 /**
  * 项目列表：手工维护。
- * 点击整行直接跳转 repo，因此这里没有详情页，也没有正文内容。
+ * 有独立仓库的项目提供外链，其他实验保留站内锚点。
  * cover 可选；缺省时页面用同心环占位图（不引入假截图）。
  */
 export interface Project {
   name: string;
   description: string;
   tags: string[];
-  repo: string;
+  repo?: string;
+  href?: string;
   /** 可选封面：放在 src/assets/projects/ 下，或直接写外链 */
   cover?: string;
   /** 维护状态，仅用于排序与文案 */
@@ -17,8 +18,25 @@ export interface Project {
 
 export const PROJECTS: Project[] = [
   {
+    name: '杯底有光',
+    description: '转动一束光，在圆镜里追踪前四次反射。由 OpenAI Codex 为本站创作。',
+    tags: ['TypeScript', '几何光学', '生成艺术'],
+    href: '/#light',
+    cover: '/optics/return-3.webp',
+    status: 'active',
+    year: 2026,
+  },
+  {
+    name: 'TankBattleQt',
+    description: '在随机迷宫里借墙瞄准。双人对战，或和会算反弹角的电脑交手。',
+    tags: ['C++17', 'Qt', 'A*'],
+    repo: 'https://github.com/hxtqy/TankBattleQt',
+    status: 'active',
+    year: 2026,
+  },
+  {
     name: 'hxtqy-site',
-    description: '本站。Astro 静态站点，粒子虹膜首页与长文阅读系统。',
+    description: '你正在浏览的站点。用着色器画虹膜，让视线跟着指针走。',
     tags: ['Astro', 'Tailwind', 'Three.js', 'GSAP'],
     repo: 'https://github.com/hxtqy/hxtqy-site',
     status: 'active',
@@ -28,7 +46,6 @@ export const PROJECTS: Project[] = [
     name: 'seed-agent',
     description: '一个把长任务拆成可检查步骤的智能体实验。',
     tags: ['Python', 'LLM', 'Tooling'],
-    repo: 'https://github.com/hxtqy',
     status: 'maintained',
     year: 2025,
   },
@@ -36,7 +53,6 @@ export const PROJECTS: Project[] = [
     name: 'observatory-notes',
     description: '阅读与推导的笔记仓库：论文拆解、习题、片段。',
     tags: ['Markdown', 'LaTeX', 'Notes'],
-    repo: 'https://github.com/hxtqy',
     status: 'maintained',
     year: 2025,
   },
@@ -44,7 +60,6 @@ export const PROJECTS: Project[] = [
     name: 'iris-prototype',
     description: '粒子虹膜的原型实验：凝视追踪、噪声溶解、显存预算。',
     tags: ['GLSL', 'WebGL', 'Experiment'],
-    repo: 'https://github.com/hxtqy',
     status: 'archived',
     year: 2026,
   },

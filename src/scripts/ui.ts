@@ -31,8 +31,13 @@ function setupTheme(): void {
   syncTheme();
   button.addEventListener('click', () => {
     const next = root.dataset.theme === 'light' ? 'dark' : 'light';
-    root.dataset.theme = next;
-    syncTheme();
+    const change = () => { root.dataset.theme = next; syncTheme(); };
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        !new URLSearchParams(location.search).has('reduced')) {
+      const rect = button.getBoundingClientRect();
+      root.style.setProperty('--theme-origin', (rect.left + rect.width/2) + 'px ' + (rect.top + rect.height/2) + 'px');
+      document.startViewTransition(change);
+    } else change();
     try {
       localStorage.setItem('hxtqy-theme', next);
     } catch {

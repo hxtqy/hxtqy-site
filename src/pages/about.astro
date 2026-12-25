@@ -1,8 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { PROFILE, hasAnyPlaceholder } from '../data/profile';
-
-const showHint = hasAnyPlaceholder();
+import { PROFILE } from '../data/profile';
+import iris from '../assets/iris.webp';
 ---
 
 <BaseLayout
@@ -18,30 +17,9 @@ const showHint = hasAnyPlaceholder();
     <div class="about-grid">
       <aside class="portrait">
         <div class="portrait__frame" aria-hidden="true">
-          <svg viewBox="-1 -1 2 2" width="180" height="180" role="presentation">
-            <circle cx="0" cy="0" r="0.92" fill="none" stroke="var(--line-strong)" stroke-width="0.006" />
-            <circle cx="0" cy="0" r="0.58" fill="none" stroke="var(--line)" stroke-width="0.005" />
-            <circle cx="0" cy="0" r="0.28" fill="none" stroke="var(--gold)" stroke-opacity="0.55" stroke-width="0.008" />
-            {Array.from({ length: 48 }, (_, i) => {
-              const angle = (i / 48) * Math.PI * 2;
-              const major = i % 12 === 0;
-              return (
-                <line
-                  x1={Math.cos(angle) * 0.95}
-                  y1={Math.sin(angle) * 0.95}
-                  x2={Math.cos(angle) * (major ? 1.06 : 1.0)}
-                  y2={Math.sin(angle) * (major ? 1.06 : 1.0)}
-                  stroke={major ? 'var(--gold)' : 'var(--line-strong)'}
-                  stroke-opacity={major ? 0.8 : 0.4}
-                  stroke-width="0.006"
-                />
-              );
-            })}
-          </svg>
+          <img src={iris.src} alt="" width="240" height="240" style="width:88%;height:auto;border-radius:50%" />
         </div>
-        <p class="portrait__caption">
-          图 1 · 占位图形。替换成一张 4:5 的照片：把图片放进 src/assets/，再改这里的 &lt;img&gt;。
-        </p>
+        <p class="portrait__caption">图 01　千面之眼 · 虹膜纤维</p>
       </aside>
 
       <div>
@@ -53,12 +31,11 @@ const showHint = hasAnyPlaceholder();
           <h2>现在</h2>
           <dl class="kv">
             {
-              PROFILE.now.map((item) => (
+              PROFILE.now.filter(item => !item.placeholder).map((item) => (
                 <>
                   <dt>{item.label}</dt>
                   <dd>
                     {item.value}
-                    {item.placeholder && <span class="placeholder-mark">占位</span>}
                   </dd>
                 </>
               ))
@@ -70,12 +47,11 @@ const showHint = hasAnyPlaceholder();
           <h2>轨迹</h2>
           <ul class="timeline">
             {
-              PROFILE.timeline.map((item) => (
+              PROFILE.timeline.filter(item => !item.placeholder).map((item) => (
                 <li data-now={item.now ? 'true' : undefined}>
                   <span class="timeline__year">{item.year}</span>
                   <p class="timeline__text">
                     {item.text}
-                    {item.placeholder && <span class="placeholder-mark">占位</span>}
                   </p>
                 </li>
               ))
@@ -92,7 +68,7 @@ const showHint = hasAnyPlaceholder();
           <h2>联系</h2>
           <dl class="kv">
             {
-              PROFILE.contacts.map((contact) => (
+              PROFILE.contacts.filter(item => !item.placeholder).map((contact) => (
                 <>
                   <dt>{contact.label}</dt>
                   <dd>
@@ -105,7 +81,6 @@ const showHint = hasAnyPlaceholder();
                       {contact.placeholder ? '待填写' : contact.href.replace(/^mailto:|^https?:\/\//, '')}
                       {contact.external ? ' ↗' : ''}
                     </a>
-                    {contact.placeholder && <span class="placeholder-mark">占位</span>}
                   </dd>
                 </>
               ))
@@ -113,38 +88,7 @@ const showHint = hasAnyPlaceholder();
           </dl>
         </section>
 
-        {
-          showHint && (
-            <p class="placeholder-note">
-              标有「占位」的条目是明确的占位内容。替换 src/data/profile.ts 即可更新本页，无需改动模板。
-            </p>
-          )
-        }
       </div>
     </div>
   </div>
 </BaseLayout>
-
-<style>
-  .placeholder-mark {
-    display: inline-block;
-    margin-left: 10px;
-    padding: 1px 6px;
-    border: 1px solid var(--line-strong);
-    border-radius: 2px;
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    letter-spacing: 0.08em;
-    color: var(--text-3);
-    vertical-align: 2px;
-  }
-
-  .placeholder-note {
-    margin-top: 56px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
-    font-family: var(--font-sans);
-    font-size: 0.8125rem;
-    color: var(--text-3);
-  }
-</style>

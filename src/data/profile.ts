@@ -22,23 +22,23 @@ export const PROFILE = {
   name: 'hxtqy',
   /** 首页大标题 */
   title: '千面之眼',
-  tagline: '把读过的、写下的、推出来的，放在同一处。',
+  tagline: '白天推公式，夜里写代码。偶尔，写诗。',
   intro: [
-    '这是一台观测仪器的入口：一个会看向你的首页，和一间用来长期堆放笔记的房间。',
-    '文章按四类归档——CS、AI、Math、Poem。前三类是工作，最后一类是呼吸。',
+    '你好，我是 hxtqy。首页那只眼睛，是我试着用代码回答的一个问题：怎样让一张网页也能回望你？',
+    '我喜欢把看似不同的东西放在一起。矩阵里的注意力、迷宫中折返的光，还有防波堤上忽明忽暗的船灯，都在这里留下了一点记录。',
   ],
   lede: '写作是唯一的凝视。',
   /** 现在 */
   now: [
     { label: '在读', value: '留出位置：最近在读的书或论文。', placeholder: true },
     { label: '在写', value: '留出位置：正在推进的稿子。', placeholder: true },
-    { label: '在做', value: '本站的粒子虹膜与阅读系统。', placeholder: false },
+    { label: '在做', value: '给这只眼睛添一些细节，也让长文在手机上更好读。', placeholder: false },
   ],
   interests: ['光学仪器与几何', '类型系统', '优化与推导', '诗歌翻译', '暗房与银盐'],
   timeline: [
     {
       year: '现在',
-      text: '把散在各处的笔记搬进这个站点，按 CS / AI / Math / Poem 归档。',
+      text: '把工程里的小故障、读论文时的疑问和纸上的推导，慢慢整理成文章。',
       now: true,
     },
     { year: '2025', text: '留出位置：一条经历或研究方向的转变。', placeholder: true },

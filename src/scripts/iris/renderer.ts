@@ -35,11 +35,7 @@ import {
   ShaderMaterial,
   WebGLRenderer,
 } from 'three';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-gsap.registerPlugin(ScrollTrigger);
-
+import { createOrrery } from './orrery';
 type Tier = 'high' | 'mid' | 'low';
 export type IrisTheme = 'night' | 'day';
 
@@ -90,6 +86,8 @@ export const IRIS_PARAMS = {
 
 const POINTS_VERTEX = /* glsl */ `
   uniform float uTime;
+  uniform float uGalaxy;
+  uniform float uFlash;
   uniform float uPixelRatio;
   uniform float uScale;
   uniform float uDilate;
@@ -173,7 +171,7 @@ const POINTS_VERTEX = /* glsl */ `
       p.xy += (p.xy - uPupilCenter) * uDilate * 0.12 * band;
       // 瞳孔是"洞"：洞心跟着瞳孔中心走，避免原位残留一圈组织
       float pd = length(p.xy - uPupilCenter);
-      if (pd < uPupilRadius * 0.99) {
+      if (pd < uPupilRadius * 0.99 * (1. - uGalaxy)) {
         vAlpha = 0.0;
         gl_PointSize = 0.0;
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -193,6 +191,30 @@ const POINTS_VERTEX = /* glsl */ `
     p.xy *= 1.0 + 0.0045 * sin(uTime * 0.45 + aSeed * 6.2831);
     p.xy += normalize(p.xy + vec2(0.0001)) * (n - 0.5) * 0.02 * uIrisHeat;
 
+    // Differential rotation and a thin tilted disk. Keep the original
+    // optical coordinates intact when the observer switches back.
+    float orbit = 0.;
+    if(uGalaxy > .001) {
+      float grain = fract(aSeed*175.32);
+      orbit = 1.95 * pow(aSeed, 1.06);
+      float arc = 3.14159 * floor(fract(aSeed*23.19)*2.) +
+          5.7*sqrt(orbit+.02) - uTime*(.06+.1/(orbit+.4)) +
+          sin(theta*3.)*(.15+grain*.22) + .13*sin(24.*orbit);
+      float haze = smoothstep(.48,1.,grain);
+      arc += haze*theta;
+      float kick = exp(-pow(abs(orbit - 2.2*uFlash)*4.,2.)) * .12;
+      vec2 disk = vec2(cos(arc),sin(arc))*(orbit+kick);
+      float tilt = .52 + uGaze.y*1.1;
+      float depth = disk.y * sqrt(1.-tilt*tilt);
+      disk.y = disk.y*tilt + sin(theta*9.)*(.024 + .17*haze);
+      float phi = .32 + uGaze.x*1.2;
+      disk = mat2(cos(phi),sin(phi),-sin(phi),cos(phi))*disk;
+      disk += .16*uGaze + .06*infl*tang;
+      float k = smoothstep(.0,.94,uGalaxy);
+      p = mix(p,vec3(disk,depth),k);
+      p.xy += sin(3.14159*k)*.27*vec2(cos(theta),sin(theta));
+    }
+
     // 6) 滚动解构
     float jitter = sin(aSeed * 73.1) * 0.5 + 0.5;
     vec3 flow = vec3(p.x * 2.35 + (aSeed - 0.5) * 0.85, p.y * 0.2 + (jitter - 0.5) * 0.5 - 0.12, p.z * 1.4);
@@ -204,7 +226,10 @@ const POINTS_VERTEX = /* glsl */ `
     float sizeFactor = mix(1.0, 0.6, smoothstep(0.15, 0.9, uProgress));
     gl_PointSize = clamp(aSize * uScale * uPixelRatio * uSizeScale * sizeFactor * (0.75 + 0.6 * fiber), 1.0, 14.0 * uPixelRatio);
 
-    vRadius = r;
+    float star = fract(912.17*aSeed);
+    float scale = (1.95+3.8*pow(star,22.))*(1.+.23*p.z);
+    gl_PointSize = mix(gl_PointSize, scale*uPixelRatio, uGalaxy);
+    vRadius = mix(r,orbit*.63,uGalaxy);
     vSeed = aSeed;
     vFiber = fiber;
     vAngle = atan(uPupilCenter.y - p.y, p.x - uPupilCenter.x);
@@ -220,11 +245,13 @@ const POINTS_VERTEX = /* glsl */ `
       else { vAlpha *= 1.35; }
     }
     if (aRing > 2.5) { vAlpha *= 0.9; }                  // 刻度
-    if (aRing > 0.5 && aRing < 1.5) { vAlpha *= 0.4; }  // 瞳孔环：压暗，避免"亮甜甜圈"
+    if (aRing > 0.5 && aRing < 1.5) { vAlpha *= 0.4; }
+    vAlpha = mix(vAlpha,fadeOut*(.55+1.5*star)*(.6+.4*sin(aSeed*93.+uTime)),uGalaxy);  // 瞳孔环：压暗，避免"亮甜甜圈"
   }
 `;
 
 const POINTS_FRAGMENT = /* glsl */ `
+  uniform float uGalaxy;
   uniform vec3  uColorCore;
   uniform vec3  uColorMid;
   uniform vec3  uColorOuter;
@@ -256,6 +283,10 @@ const POINTS_FRAGMENT = /* glsl */ `
     vec3 color = mix(uColorCore, uColorMid, smoothstep(0.14, 0.5, vRadius));
     color = mix(color, uColorOuter, smoothstep(0.62, 1.02, vRadius));
     color *= 0.85 + 0.35 * vFiber;
+    vec3 starlight = mix(vec3(1.0,.65,.25),vec3(.18,.5,1.),
+      smoothstep(.13,.47,vRadius+.1*sin(90.*vSeed)));
+    starlight += vec3(.4,.35,.21)*pow(fract(vSeed*912.17),6.);
+    color = mix(color,starlight,uGalaxy*(1.-.72*uHatch));
     float twinkle = 0.9 + 0.1 * sin(vSeed * 41.0 + uTime * 1.4);
     gl_FragColor = vec4(color, sprite * vAlpha * twinkle * uOpacity);
   }
@@ -273,7 +304,9 @@ const MESH_VERTEX = /* glsl */ `
 // 将屏幕位置反投影到 POINTS_VERTEX 中的同一浅球面，以免注视时纤维滑动。
 // eyeRotate 的两轴共用 cz，故以原始 z 为未知量求解 |origin + ray*z|² = 1。
 const IRIS_FRAGMENT = /* glsl */ `
+  uniform float uGalaxy;
   uniform sampler2D uFibres;
+  uniform float uFlash;
   uniform vec2 uGaze;
   uniform float uHatch;
   uniform float uTime;
@@ -301,10 +334,25 @@ const IRIS_FRAGMENT = /* glsl */ `
     float inner = 1.0 - smoothstep(0.25, 0.76, r);
     q *= 1.0 - 0.115 * uDilate * inner;
     vec3 colour = texture2D(uFibres, 0.5 + 0.5 * q).rgb;
+    // A wave follows the existing spherical coordinates, including the gaze.
+    float front = 0.16 + 1.16 * (1.0 - exp(-2.1 * uFlash));
+    float delta = r - front + .007 * sin(53.0 * r + q.y * 16.0);
+    float pulse = exp(-delta * delta * 360.0) * (1.0 - smoothstep(.68, 1.25, uFlash));
+    float glint = pow(max(0.0, dot(q / max(r,.001), vec2(cos(uTime*.34), sin(uTime*.34)))), 20.);
+    colour *= 1.0 + .24 * glint + .85 * pulse;
+    colour += vec3(.18,.37,.45) * pulse * smoothstep(.02,.5,colour.g);
     float light = dot(colour, vec3(0.32, 0.54, 0.14));
     float breath = sin(uTime * 0.85 - 6.0 * r + 3.0 * q.x);
     float falloff = (1.0 - smoothstep(0.78, 0.985, edge)) *
                     (1.0 - smoothstep(0.03, 0.51, uProgress));
+    if(uGalaxy > 0.){
+      vec2 off = p-.16*uGaze;
+      float core = exp(-9.*length(off)) + .12*exp(-3.*length(off));
+      vec3 glow = vec3(1.,.57,.27)*core;
+      glow += vec3(.024,.055,.11)*exp(-3.*abs(off.y-.31*off.x));
+      colour = mix(colour,glow,uGalaxy);
+      light = mix(light,core,uGalaxy);
+    }
     // 昼间按亮度落墨，保留纸底。夜间用纤维本色，压暗上缘。
     if (uHatch > 0.5) {
       float amber = smoothstep(-0.18, 0.24, colour.r - colour.b);
@@ -473,7 +521,7 @@ interface Palette {
   pupil: Color;
   pupilEdge: Color;
   catch: Color;
-  blend: number; // THREE.AdditiveBlending | THREE.NormalBlending
+  blend: typeof AdditiveBlending | typeof NormalBlending; // THREE.AdditiveBlending | THREE.NormalBlending
   heat: number;
   alpha: number;
 }
@@ -516,7 +564,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
 
   const renderer = new WebGLRenderer({
     canvas,
-    antialias: false,
+    antialias: tier === 'high',
     alpha: true,
     powerPreference: 'high-performance',
   });
@@ -540,6 +588,8 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
   const pointsUniforms = {
     uTime: { value: 0 },
     uPixelRatio: { value: dpr },
+    uGalaxy: {value:0},
+    uFlash: {value:2},
     uScale: { value: 500 },
     uDilate: { value: 0 },
     uProgress: { value: 0 },
@@ -573,6 +623,8 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
   fibres.needsUpdate = true;
   const irisUniforms = {
     uFibres: { value: fibres },
+    uFlash: pointsUniforms.uFlash,
+    uGalaxy: pointsUniforms.uGalaxy,
     uHatch: pointsUniforms.uHatch,
     uGaze: pointsUniforms.uGaze,
     uTime: pointsUniforms.uTime,
@@ -653,12 +705,15 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
   catchLight.scale.setScalar(P.catchRadius);
   catchLight.renderOrder = 5;
 
-  scene.add(haze, points, limbus, pupil, catchLight);
+  const orrery = createOrrery(tier === 'high');
+  orrery.step(0, 0, 0, 2, 0, theme === 'day');
+  scene.add(orrery.root, haze, points, limbus, pupil, catchLight);
 
   // 验收用：?layers=haze,points 只显示指定层，便于证明"没有第二个残留瞳孔"
   {
     const only = new URLSearchParams(location.search).get('layers');
     if (only) {
+      orrery.root.visible = false;
       const keep = new Set(only.split(',').map((s) => s.trim()));
       const named: Record<string, Mesh | Points> = { haze, points, limbus, pupil, catch: catchLight };
       Object.entries(named).forEach(([name, obj]) => {
@@ -687,9 +742,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
 
     const aspect = width / Math.max(1, height);
     // 窄屏：让半径 1.05 的外圈刻度落在横向 92% 内，眼睛不会被裁切
-    const halfHeight = aspect < 0.85
-      ? Math.max(HALF_HEIGHT, 1.05 / (0.92 * aspect))
-      : HALF_HEIGHT;
+    const halfHeight = Math.max(HALF_HEIGHT, 1.05 / (0.92 * aspect));
     const halfWidth = halfHeight * aspect;
 
     camera.left = -halfWidth;
@@ -701,10 +754,8 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
     pointsUniforms.uScale.value = height / (2 * halfHeight);
     pointsUniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, cfg.dprCap);
 
-    // 云整体上移，给底部文案留呼吸
-    points.position.set(0, aspect < 0.85 ? halfHeight * 0.3 : 0.12, 0);
-    // 手机端的方形画布用实际投影偏移与静态刻度对齐。
-    canvas.style.setProperty('--iris-offset', `${(points.position.y / (2 * halfHeight)) * 100}%`);
+    points.position.set(0, 0, 0);
+    // 画幅和刻度现在共用中心原点。
     haze.position.copy(points.position);
     limbus.position.copy(points.position);
     pupil.position.copy(points.position);
@@ -792,6 +843,24 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
     dilateTarget = 0;
   };
 
+  const trigger = () => { irisUniforms.uFlash.value = 0; };
+  const hero = canvas.closest<HTMLElement>('[data-hero]') ?? document.body;
+  const isolate = new URLSearchParams(location.search).has('layers');
+  const cosmos = hero.querySelector<HTMLButtonElement>('.cosmos')!;
+  let galaxyTarget = 0;
+  cosmos.hidden = false;
+  cosmos.onclick = () => {
+    galaxyTarget = 1 - galaxyTarget;
+    cosmos.ariaPressed = String(Boolean(galaxyTarget));
+    cosmos.querySelector('span')!.textContent = galaxyTarget ? '回到虹膜' : '展开星系';
+    hero.classList.toggle('starfield',Boolean(galaxyTarget));
+    trigger();
+  };
+  const flash = (e: Event) => {
+    if (e.target instanceof Element && e.target.closest('.viewport') && !e.target.closest('a,button')) trigger();
+  };
+  hero?.addEventListener('click', flash);
+  hero?.addEventListener('iris-pulse', trigger);
   let touchReset: number | undefined;
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType !== 'touch') return;
@@ -855,25 +924,8 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
   window.addEventListener('pointerdown', onPointerDown, { passive: true });
 
   /* ------------------------------------------------------------ 滚动 */
-  const hero = canvas.closest<HTMLElement>('[data-hero]') ?? document.body;
-  const dial = hero.querySelector<HTMLElement>('.iris-static');
-  const copy = hero.querySelector<HTMLElement>('[data-hero-copy]');
-  let dissolve = 0;
-  let dissolveTarget = 0;
 
-  const scrollTrigger = ScrollTrigger.create({
-    trigger: hero,
-    start: 'top top',
-    end: 'bottom top',
-    scrub: true,
-    onUpdate: (self) => {
-      dissolveTarget = Math.min(1, Math.max(0, self.progress));
-      const fade = (start: number, range: number) =>
-        String(1 - Math.min(1, Math.max(0, (self.progress - start) / range)));
-      if (copy) copy.style.opacity = fade(0.4, 0.36);
-      if (dial) dial.style.opacity = fade(0.03, 0.44);
-    },
-  });
+  let dissolve = 0;
 
   /* ------------------------------------------------------ 暂停 / 生命周期 */
   let visible = document.visibilityState === 'visible';
@@ -881,13 +933,26 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
   let rafId = 0;
   let disposed = false;
   let contextLost = false;
-  const shouldRun = () => visible && inView && !disposed && !contextLost;
+  let animated = hero.classList.contains('moving');
+  const shouldRun = () => animated && visible && inView && !disposed && !contextLost;
 
   const onVisibility = () => {
     visible = document.visibilityState === 'visible';
     if (shouldRun()) schedule();
     else cancel();
   };
+
+  const onMotion = () => {
+    animated = hero.classList.contains('moving');
+    if (!animated) {
+      cancel();
+      canvas.dataset.ready = 'false';
+    } else if (!contextLost) {
+      canvas.dataset.ready = String(animated);
+      schedule();
+    }
+  };
+  hero.addEventListener('iris-motion', onMotion);
 
   const io = new IntersectionObserver(
     (entries) => {
@@ -915,6 +980,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
     const dt = Math.min(0.05, Math.max(0, (time - lastTime) / 1000));
     lastTime = time;
     elapsed += dt;
+    irisUniforms.uFlash.value = Math.min(2, irisUniforms.uFlash.value + dt);
     now = performance.now();
 
     // --- 状态推进 ---
@@ -959,7 +1025,12 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
     // 静息时细微的瞳孔律动，同时驱动组织、粒子和瞳孔盘。
     const resting = 0.085 + 0.06 * Math.sin(elapsed * 1.31) + 0.025 * Math.sin(elapsed * 2.74);
     dilate = damp(dilate, Math.max(resting, dilateTarget), 4, dt);
-    dissolve = damp(dissolve, dissolveTarget, 6, dt);
+    dissolve = damp(dissolve, Number(hero.dataset.travel || 0), 10, dt);
+    const galaxy = damp(pointsUniforms.uGalaxy.value,galaxyTarget,3.8,dt);
+    pointsUniforms.uGalaxy.value = galaxy < .001 ? 0 : galaxy;
+    orrery.step(elapsed,gaze.x,gaze.y,irisUniforms.uFlash.value,dissolve,theme === 'day');
+    orrery.root.scale.setScalar(1 + 2.6*galaxy*galaxy);
+    orrery.root.visible = galaxy < .985 && !isolate;
 
     pointsUniforms.uTime.value = elapsed;
     pointsUniforms.uGaze.value[0] = gaze.x;
@@ -967,7 +1038,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
     pointsUniforms.uPointer.value[0] = pointerWorld.x;
     pointsUniforms.uPointer.value[1] = pointerWorld.y;
     pointsUniforms.uPointerStrength.value = pointerStrength;
-    pointsUniforms.uProgress.value = dissolve;
+    pointsUniforms.uProgress.value = Math.max(0, (dissolve - .5) * 1.5);
     pointsUniforms.uDilate.value = dilate;
     pointsUniforms.uPupilRadius.value = P.pupilRadius * (1 + dilate * 0.12);
 
@@ -993,7 +1064,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
     limbus.scale.setScalar(1);
 
     // 与虹膜一道淡出，让粒子单独散开。
-    const fade = 1 - Math.min(1, Math.max(0, (dissolve - 0.03) / 0.38));
+    const fade = (1-galaxy) * (1 - Math.min(1, Math.max(0, (dissolve - .52) / .29)));
     pupilUniforms.uOpacity.value = fade;
     catchUniforms.uOpacity.value = fade * (theme === 'day' ? 0.79 : 0.93);
     limbusUniforms.uOpacity.value = fade * (theme === 'day' ? 0 : 0.34);
@@ -1036,7 +1107,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
   const onContextRestored = () => {
     contextLost = false;
     renderer.render(scene, camera);
-    canvas.dataset.ready = 'true';
+    canvas.dataset.ready = String(animated);
     schedule();
   };
   canvas.addEventListener('webglcontextlost', onContextLost);
@@ -1086,7 +1157,7 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   renderer.render(scene, camera);
-  canvas.dataset.ready = 'true';
+  canvas.dataset.ready = String(animated);
   fixationUntil = performance.now() + 1800;
   schedule();
 
@@ -1162,26 +1233,29 @@ export function start(canvas: HTMLCanvasElement, tier: Tier, artwork: HTMLImageE
     if (disposed) return;
     disposed = true;
     cancel();
+    hero.removeEventListener('iris-motion', onMotion);
     io.disconnect();
     resizeObserver.disconnect();
     themeObserver.disconnect();
-    scrollTrigger.kill();
     window.clearTimeout(touchReset);
-    copy?.style.removeProperty('opacity');
-    dial?.style.removeProperty('opacity');
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerleave', onPointerLeave);
+    cosmos.onclick = null;
+    hero?.removeEventListener('click', flash);
+    hero?.removeEventListener('iris-pulse', trigger);
     window.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('webglcontextlost', onContextLost);
     canvas.removeEventListener('webglcontextrestored', onContextRestored);
     debugCleanup?.();
 
+    orrery.dispose();
     geometry.dispose();
     quad.dispose();
     fibres.dispose();
     [points, haze, limbus, pupil, catchLight].forEach((obj) => {
-      (obj as Mesh).material?.dispose?.();
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+      materials.forEach(material => material.dispose());
     });
     renderer.dispose();
     renderer.forceContextLoss();

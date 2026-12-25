@@ -1,5 +1,9 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/gallery.css';
+import LightTable from '../components/home/LightTable.astro';
+import Studies from '../components/home/Studies.astro';
+import Atlas from '../components/home/Atlas.astro';
 import Hero from '../components/home/Hero.astro';
 import { getPosts } from '../lib/posts';
 import { PROJECTS } from '../data/projects';
@@ -22,5 +26,25 @@ const jsonLd = {
   description={`${PROFILE.tagline} CS / AI / Math / Poem 四类笔记。`}
   jsonLd={jsonLd}
 >
-  <Hero postCount={posts.length} projectCount={PROJECTS.length} />
+  <Hero postCount={posts.length} projectCount={PROJECTS.length}>
+    <Studies />
+    <LightTable />
+    <Atlas posts={posts} />
+    <aside class="signoff shell" aria-label="关于作者">
+      <p class="folio">04　/　ABOUT</p>
+      <a href="/about/">
+        <span>屏幕另一侧的我</span>
+        <svg class="signature" viewBox="0 0 180 100" fill="currentColor" aria-hidden="true">
+          <path d="M1 50 Q90 -48 179 50 Q90 148 1 50Z"/>
+          <g>
+            <circle cx="90" cy="50" r="34" fill="#315fff"/>
+            <circle cx="90" cy="50" r="20" fill="#0b0d12"/>
+            <circle cx="82" cy="40" r="5" fill="white"/>
+          </g>
+        </svg>
+        <span aria-hidden="true">↗</span>
+      </a>
+      <a class="up" href="#main">回到顶部 ↑</a>
+    </aside>
+  </Hero>
 </BaseLayout>

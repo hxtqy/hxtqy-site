@@ -1,0 +1,83 @@
+---
+import { Image } from 'astro:assets';
+import iris from '../../assets/iris.webp';
+import tank from '../../assets/tank.png';
+import { PROJECTS } from '../../data/projects';
+const game = PROJECTS.find(p => p.name === 'TankBattleQt')!;
+const site = PROJECTS.find(p => p.name === 'hxtqy-site')!;
+const walls = [
+ [0,0,800,12],[0,488,800,12],[0,0,12,500],[788,0,12,500],
+ [112,0,22,168],[0,260,134,22],[228,114,22,260],[124,354,126,20],
+ [344,0,22,148],[344,245,120,22],[344,366,22,134],[464,120,130,22],
+ [570,126,24,240],[462,344,132,22],[682,0,23,254],[682,345,118,22]
+];
+---
+<section class="studies shell" id="work" aria-labelledby="work-title">
+  <div class="work-intro">
+    <div>
+      <p class="folio">01　/　SELECTED WORK</p>
+      <h2 id="work-title">光的两种<br/>走法<span>。</span></h2>
+    </div>
+    <div class="aside">
+      <p>在迷宫里，我让光撞墙、反弹，绕过拐角。<br/>在这里，我让它聚成一只会回望的眼睛。</p>
+      <a class="more" href="/projects/">全部项目 <span>↗</span></a>
+    </div>
+  </div>
+  <div class="diptych">
+    <article>
+      <div class="poster maze">
+        <svg class="table" viewBox="0 0 800 500" aria-hidden="true" data-walls={JSON.stringify(walls)}>
+          <defs>
+            <pattern id="graph" width="58" height="58" patternUnits="userSpaceOnUse"><path d="M58 0H0V58" fill="none" stroke="#ffa7c8" opacity=".24"/><circle r="2.5" fill="#ffbed8" opacity=".45"/></pattern>
+            <linearGradient id="bar" x2="1" y2="1"><stop stop-color="#ffb5b6"/><stop offset=".22" stop-color="#b65572"/><stop offset=".58" stop-color="#59203d"/><stop offset="1" stop-color="#ec7b92"/></linearGradient>
+            <filter id="beam-glow" x="-100%" width="300%" y="-100%" height="300%" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="10"/></filter>
+          </defs>
+          <rect width="800" height="500" fill="url(#graph)"/>
+          <g fill="none" stroke="#ff93a7" opacity=".23">
+            {[57,78,89,91,146].map(r=><circle cx="400" cy="250" r={r}/>)}
+            {Array.from({length:12},(_,i)=><path d="M400 104 343 320 457 320Z" transform={`rotate(${i*30},400,250)`}/>)}
+          </g>
+          {walls.map(([x,y,w,h])=><g>
+            <rect x={x} y={y+10} width={w} height={h} fill="#0d0916"/>
+            <rect x={x} y={y} width={w} height={h} fill="url(#bar)" stroke="#ffcdcb" stroke-width="1"/>
+            <rect x={x+3} y={y+3} width={w-6} height={h-6} fill="#31182a" opacity=".76"/>
+          </g>)}
+          <g fill="none" stroke-linejoin="round">
+            <polyline id="ray" points="79,416 258,12 362,245 466,12 514,120 562,12 710,345" stroke="#59ffff" stroke-width="4"/>
+            <use href="#ray" filter="url(#beam-glow)" stroke-width="16"/>
+            <use href="#ray" stroke="#fff" stroke-width="1.6"/>
+          </g>
+          <g id="hits" fill="white"></g>
+          <g transform="translate(79,416)" stroke="#83ffff" fill="#062632" stroke-width="3">
+            <circle r="28" stroke-dasharray="2 5"/><circle r="19"/><circle r="10" fill="#5efaff"/>
+            <rect id="barrel" transform="rotate(-66)" x="12" y="-5" width="29" height="10" rx="2"/>
+          </g>
+        </svg>
+        <Image src={tank} alt="TankBattleQt 双人对战中的反射激光" width={1280} loading="lazy" class="game-shot" hidden />
+        <button type="button" class="swap" aria-pressed="false">查看实机 ↗</button>
+        <label class="scrub"><span>瞄准角度</span><input type="range" min="5" max="85" value="66" aria-label="激光瞄准角度"/><output>66°</output></label>
+      </div>
+      <h3><a href={game.repo} target="_blank" rel="noopener">{game.name} <span>↗</span></a></h3>
+      <p>迷宫对战　 /　 C++ · Qt</p>
+    </article>
+    <article>
+      <div class="poster lens">
+        <div class="macro" style={`background-image:url("${iris.src}")`}></div>
+        <div class="draft">
+          <svg viewBox="-250 -250 500 500" aria-hidden="true" fill="none" stroke="currentColor">
+            {Array.from({length:32},(_,i)=><circle r={59+i*6} stroke-width={i%4?'.45':'1.2'} opacity={i%4?.42:.9}/>)}
+            {Array.from({length:120},(_,i)=><path d={`M0 -59 Q${22*Math.sin(i*.5)} -124 0 -240`} transform={`rotate(${i*3})`} stroke-width={i%10?'.6':'1.8'}/>)}
+            <circle r="59" stroke-width="2"/><path d="M-300 0H300 M0 -300V300"/>
+          </svg>
+        </div>
+        <div class="split" aria-hidden="true"></div>
+        <label class="scrub"><span>成像</span><input type="range" min="0" max="100" value="63" aria-label="虹膜成像和示意线稿的分界位置"/><span>线稿</span></label>
+      </div>
+      <h3><a href={site.repo} target="_blank" rel="noopener">千面之眼 <span>↗</span></a></h3>
+      <p>交互视觉　 /　 Three.js · GLSL</p>
+    </article>
+  </div>
+</section>
+<script>
+  import '../../scripts/studies';
+</script>
